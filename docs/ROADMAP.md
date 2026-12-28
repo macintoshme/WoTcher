@@ -1,0 +1,86 @@
+# Roadmap
+
+Phases are ordered by dependency: crypto → protocol → service → extension →
+governance → convenience. Each phase has a gate; don't start the next until
+it passes.
+
+## Phase 0 — Foundations (specs & walking skeleton)
+
+- [ ] Freeze docs 03–05 (identity, trust, data model) — review with a
+      security reader; resolve blocking items in OPEN-QUESTIONS.
+- [ ] `packages/protocol` (shared TS): canonical JSON, Ed25519 envelope,
+      snapshot + message schemas (zod, unknown-field rejection), CAS
+      rules, and the deterministic graph evaluator (04/05) — property
+      tests on both.
+- [ ] Test-vector suite (JSON fixtures: valid/invalid snapshots and
+      messages — broken seals, stale slots, wrong origin, unknown fields).
+- **Gate:** vectors pass; two independent implementations (CLI sign, CLI
+  verify) agree.
+
+## Phase 1 — WoTcher core
+
+- [ ] Immutable slot history + message log + Merkle tree + checkpoints
+      (05); SQLite.
+- [ ] Extension API A (07): GET/PUT snapshot (seal verify + `base_slot`
+      CAS), messages, history; rate limits; session grant as the
+      verified-login assertion; read-path key-change query for governance
+      views (D013).
+- [ ] Config: Owner/Moderator fingerprints, policy, session params; policy
+      epoch on change.
+- [ ] CLI: keygen (service/owner), config apply, log export, audit.
+- **Gate:** unforgeability suite T2 + fuzz (08/1,6). A script with a full DB
+  copy cannot mint a verdict.
+
+## Phase 2 — Middleware & verdicts
+
+- [ ] `/verdict` endpoint; graph evaluation (04) from derived state.
+- [ ] Session grant → token rotation with reuse detection (02).
+- [ ] npm middleware `wotGuard` + example app (OIDC demo with fake IdP).
+- [ ] Deny page: explains *why* + how to get vouched for (04 onboarding).
+- **Gate:** demo app allows Owner/invited/vouched, denies strangers, and
+  reflects a re-voted-out user within one verdict TTL; replay T12 passes.
+
+## Phase 3 — WoTched MVP (the trust round-trip)
+
+- [ ] Key ceremony, non-extractable key, `chrome.storage`/IndexedDB book (06).
+- [ ] Discovery (`/.well-known/wotcher`), inventory, first-snapshot
+      publish (= bind, D011), session token handling.
+- [ ] Address book (global) + site overlays + join wizard with **publish
+      consent per entry**.
+- [ ] Book-edit flows with explicit confirmations; CAS sync with
+      re-merge; tamper + takeover alarms (03/06).
+- [ ] Encrypted backup/restore (Argon2id + AES-GCM) — local file only.
+- **Gate:** end-to-end on real browsers (Chrome + Firefox): A (Trusted)
+  adds+vouches B → B gets access at the site; A removes B → B locked out
+  within one TTL; backup→second machine keeps identity and continues
+  publishing from the current slot (05 CAS property).
+
+## Phase 4 — Governance & trust health
+
+- [ ] Moderator votes as snapshot entries (latest wins, majority, tie = no
+      change), Owner override; audit views (04).
+- [ ] Reports (signed, attributed, mod-visible, encrypted evidence blobs).
+- [ ] Notifications: takeover alarm, tamper alarm, override against you.
+- [ ] Governance flag: "recent key change × vouch-volume spike"
+      (read-path only, D013).
+- [ ] Wizard trust-health screens: the new-relationship note ("if you
+      don't trust this person to provide trust to others, set them to
+      PoorJudgement", D016) and **sole-sponsor warning** ("you have
+      exactly one trust relationship here — if that one link goes, your
+      access goes").
+- **Gate:** governance transcript fully reconstructable from the log;
+  Sybil simulation passes (08/2); sole-sponsor warning verified in wizard.
+
+## Phase 5 — Post-MVP (pick by demand)
+
+- Direct device pairing (QR/X25519, 03) · cloud sync adapters (WebDAV
+  first) · witnesses/mirrors beyond governance records · device keys (03) ·
+  naming brainstorm outcomes · threshold Owners · DID/VC bridge ·
+  invite-link polish.
+
+## Cross-cutting (never done, always true)
+
+- Docs 03–05 changes = version bumps + decision log entries.
+- Security test suite grows with every phase; no phase gate without its
+  tests written *first* (08).
+- No identity leaks in commits, fixtures, or test vectors (AGENTS.md).
