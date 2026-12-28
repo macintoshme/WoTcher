@@ -80,6 +80,25 @@ is pull-based, never pushed; nudging a voucher out-of-band is the
 documented recovery). Apps that skip the library
 still work over raw HTTP B.
 
+### Deployment shapes (how apps meet the guard)
+
+Two supported shapes, same protocol:
+
+- **Embedded library** (v1 reference): `wotGuard` runs inside the app's
+  request pipeline, behind its authn middleware — natural for apps that
+  can take a dependency.
+- **Proxy guard**: for apps that cannot be modified (many self-hosted
+  single binaries), the guard is a reverse proxy *in front* of the app.
+  The app's authn proxy/outpost sets identity headers on proxied
+  requests; the guard reads the identity, mints the session grant,
+  checks verdicts per-request against the 120 s cache before proxying,
+  and serves `/.well-known/wotcher` on the app's origin. Hard rules for
+  this shape: identity headers are trusted **only** from the authn
+  outpost's address; only the **verified** email attribute may become a
+  handle (08 T9 — unverified assertions break the model, and this is the
+  shape most likely to get it wrong); and the app is reachable by
+  nothing except the guard.
+
 ### C. Admin (local-first, Owner-key authenticated)
 
 CLI + local-only HTTP for config diff/apply, moderator edits, history
