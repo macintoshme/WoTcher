@@ -13,6 +13,14 @@ owner: wot1...                          # key fingerprint (03)
 moderators: [wot1..., wot1...]
 policy:
   anchors: []                           # extra root keys beyond Owner/Moderators
+  seasoning:                            # D018 — gates vouch spread, never access
+    delay: 168h                         # 0 = off; new members' edges wait
+    invite_exempt: true                 # Owner/Mod-invited accounts skip the wait
+  burst:                                # D018 — sole-sponsor alt-farm heuristic
+    threshold: 10                       # sole-tree new handles per window
+    window: 168h
+    cooldown: match                     # auto-pause length (match = seasoning delay)
+    auto_pause: true                    # false = flag-only (operator veto)
 session:
   token_ttl: 15m
   refresh_cap: 7
@@ -40,12 +48,20 @@ bump** (05) — verdicts carry the epoch so mid-flight sessions re-validate.
 
 Rate limits per key + per IP; malformed-artifact errors are structured and
 versioned so clients can tell policy-reject from format-reject. The
-governance reads (key-change query, report feed) live in API B — the
-extension never gets a graph query. **No edge enumeration exists anywhere
-(D015):** the only outward-facing fact the system ever produces is the
-signed verdict served to the app's middleware at sign-in; Mods see a
-subject's sponsor context inside governance views, case-by-case, as a
-moderation necessity.
+governance reads (key-change query, report feed, trust map) live in API B
+and are mod/Owner-only. **No edge enumeration exists for anyone outside
+governance (D015 as amended by D019):** the only outward-facing fact the
+system ever produces is the signed verdict served to the app's middleware
+at sign-in. The moderation carve-out (D019): mods/Owner may *trace* the
+trust graph — per-subject ancestry and the site-wide map, so a
+one-sponsor-with-N-fresh-leaves burst is visible as a shape — because a
+moderator who cannot see why an account has access cannot moderate. Three
+guardrails keep it moderation, not export: every map/ancestry render is
+**logged to the audit trail** (mod key, subject root, time); the map is a
+rendered view over per-subject queries, **never a bulk `/graph` JSON
+endpoint**; and 08 T15 records the widened blast radius (a stolen mod
+session can now see the site's publish-set graph — detected via audit,
+answered by mod-key revocation).
 
 ### B. App/middleware API (service-token authenticated)
 
@@ -53,7 +69,8 @@ moderation necessity.
 |---|---|---|
 | `/api/v1/verdict` | POST | `{key or handle, origin}` → signed verdict (05). Called by middleware only |
 | `/api/v1/invite` | POST | Owner-signed invite create/revoke (04) |
-| `/api/v1/governance/*` | GET | read-only case/vote feed + "handles whose key changed recently" (read-path only, D013) |
+| `/api/v1/governance/*` | GET | read-only case/vote feed; "handles whose key changed recently" (read-path only, D013); **flagged-sponsor list**, per-subject **ancestry view**, and the site-wide **trust map** (mod/Owner only, rendered not exported, every view audited — D019) |
+| `/api/v1/governance/actions` | POST | mod/Owner governance actions, each a logged record: clear or extend a vouch-spread pause (D018), per-account seasoning override, ban-as-governance-entry (a vote on a subject outside the mod's book — 06) |
 
 The middleware library (npm package) wraps B: `wotGuard(opts)` — reads the
 principal the app's authn middleware set, resolves identity (02), calls

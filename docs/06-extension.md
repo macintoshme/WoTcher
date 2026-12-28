@@ -39,7 +39,13 @@ the site inventory, and the only UI in the system.
    Trusted at example.net. It ships in your next snapshot to that site and
    becomes permanent history."). Every book edit gets its own
    confirmation; the whole-dictionary seal at push time is mechanical,
-   not an approval.
+   not an approval. Two governance affordances (04 — mod votes *are*
+   snapshot entries): recording a vote against a subject **not in the
+   mod's book** creates an explicit **governance-only entry** (the vote
+   must never stall for lack of a contact row; the UI labels it as such),
+   and **deleting a contact warns** that removal drops the entry from the
+   next snapshot — which silently erases a mod's standing vote and can
+   re-admit the person they excluded.
 7. **Sync (CAS) & audit** — every sync is a compare-and-swap round-trip
    (05): pull the current snapshot + slot + checkpoint; while there,
    verify the seal (broken seal or checkpoint mismatch → **tamper alarm**)
@@ -47,12 +53,17 @@ the site inventory, and the only UI in the system.
    merge any local edits into the current dictionary and push against the
    fetched slot; `409` → re-merge and retry (the two-offline-laptops
    rule). *Every sync is an audit* — these warnings fire during ordinary
-   use by construction.
+   use by construction. Read the `vouch_spread` status riding the
+   response (05, D018) and surface it: `seasoning` → "your vouch goes
+   live ~DATE"; `paused` → "spread paused pending moderator review —
+   auto-expires DATE, moderators can clear it early." An automatic
+   penalty the user cannot see does not exist in this system.
 8. **Notifications** — takeover alarm: another key now seals your handle
    at a site (03 D010/D012 — loud; "that wasn't me" files a signed report
    and shows counter-rebind + password-reset guidance; one-click key
    revocation appears only in the key-compromise case); tamper alarm
    (seal or checkpoint mismatch); moderator override filed against you;
+   vouch-spread paused (D018 — countdown + "moderators can clear early");
    policy epoch changed. Ordinary address-book votes on you are *not*
    notified — sponsors' entries surface in governance views, not pings.
 9. **Reports** (the co-conspirator's idea, scoped) — free text + optional
@@ -80,8 +91,10 @@ browser and backup together means starting over as a vouching party (04).
 
 - Popup: current site's WoT status, my level, quick "request vouch."
 - Page: address book (global), per-site tabs, join wizard on first visit to
-  a new WoTcher, governance views (overrides against me; mod vote cast),
-  backup/restore, snapshot history per site (audit view).
+  a new WoTcher, governance views (overrides against me; mod vote cast;
+  moderator **trust map** + flagged-sponsor list + ancestry view,
+  mod/Owner-only and audited — 07, D019), backup/restore, snapshot history
+  per site (audit view).
 - Settings: identity fingerprint + QR, notification prefs, publish defaults,
   cloud sync config (v1: manual export/import + WebDAV; providers post-v1).
 

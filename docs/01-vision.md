@@ -27,9 +27,10 @@ on relationships you had to build and maintain.
   middleware (OAuth, email challenge, whatever) authenticates users and
   produces an email. The plugin is never required to *reach* the site.
 - **Reputation is keyed by email.** Address-book entries are emails that
-  match other users' OAuth identities. The extension stores them and syncs
-  them (on onboarding and when changed) to each site's WoTcher — signed by
-  the user's private key.
+  match other users' OAuth identities. The extension stores them and
+  publishes them to each site's WoTcher — as whole signed snapshots
+  (D011, 05), sealed by the user's private key, only the rows that user
+  shared with that site.
 - **The key is what makes the server non-authoritative.** Every stored vote
   is a client signature the WoTcher cannot forge, and the access decision
   verifies signatures rather than trusting an editable table (03, 05).
@@ -37,7 +38,7 @@ on relationships you had to build and maintain.
 ## Goals
 
 1. **Socially-derived access control.** Access is a function of signed
-   trust votes, evaluated from the tree rooted at Owner/Moderators.
+   trust votes, evaluated from the graph rooted at Owner/Moderators (04).
 2. **The server cannot forge or silently delete trust.** Trust records are
    user signatures the server cannot manufacture: a stolen or tampered
    database (08 Tier 1) yields zero forgeable trust, and deletions are
@@ -75,7 +76,7 @@ on relationships you had to build and maintain.
 ## Why now (positioning)
 
 - 2025-2026 made bot/agent/scraper traffic a first-class problem for every
-  community site; Cloudflare-style gates are arms races people are losing.
+  community site; captcha-style gates are arms races people are losing.
 - GPG's web of trust proved the *data model* decades ago but never solved
   deployment UX (key management, discovery). WebCrypto non-extractable keys
   and browser extensions finally make "generate key, never see it" trivial.

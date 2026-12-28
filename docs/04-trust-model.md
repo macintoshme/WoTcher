@@ -18,6 +18,12 @@
   changes only when the user changes it (or removes the contact), and
   reaches a site on the issuer's next snapshot push (D011).
 - **Override** — a Moderator (then Majority-of-mods) action at a site.
+- **Sole sponsor** — a new handle whose only incoming edge anywhere in
+  the site comes from one issuer. A *second* sponsor's edge — however
+  weak, however unrooted — ends sole-sponsorship permanently. The
+  extension's mirror-image warning ("exactly one link supports you") and
+  the site-side burst heuristic ("Rate limits on vouch spread", below)
+  are the same shape seen from opposite ends.
 
 ## Trust levels
 
@@ -53,7 +59,13 @@ class(X) = max over current-snapshot entries (I → X, label L)
 apply mod override on top (see Governance): may lower (deny) or restore.
 access(X) = class ≥ PoorJudgement and not override-denied
 vouch-capable(X) = class ≥ Trusted and not override-demoted below Trusted
+                   and spread_ok(X)      // seasoning/pause gate, D018
 ```
+
+`spread_ok` gates edges **from** a handle only (see "Rate limits on vouch
+spread" below); edges **to** it are never affected, so access, keyless
+users, and the grandma test never touch this gate. Roots (Owner/Moderators
+from config) are always `spread_ok`.
 
 Consequences worth stating plainly:
 
@@ -68,6 +80,44 @@ Consequences worth stating plainly:
   party (two people can disagree; the max wins; nothing "averages").
 - Entries to never-published handles participate; the handle gains a
   pointer the day it first publishes a snapshot.
+
+## Rate limits on vouch spread (D018)
+
+Two automatic gates slow the alt-account attack (a Trusted insider minting
+fresh handles, 08 T1). Both gate vouch *spread*, never access; both are
+**loud, self-expiring, mod-clearable, and fully tunable** — the defaults
+are policy opinions, the config is the operator's veto (07). D016 stays
+intact: a new contact is `Trusted` in your book immediately; the site just
+declines to *spread* it yet.
+
+1. **Seasoning** (`policy.seasoning.delay`, default 168h): a handle's
+   edges stop propagating class until the account is that old; age anchors
+   on first verified login or first published snapshot, whichever comes
+   first. Owner/Mod-invited accounts are exempt (`invite_exempt: true` —
+   the invite *is* a root-level endorsement, and a community's launch
+   party must not stall); mods can clear the gate per account.
+2. **Sole-sponsor burst heuristic** (`policy.burst`): at window end
+   (default 168h), count per sponsor the handles **created** within the
+   window that are in the sponsor's *sole-tree* — solely sponsored
+   directly, or down a chain of solely-sponsored links (the tree-growth
+   generalization; a second sponsor edge anywhere on the path cuts the
+   whole subtree from the count, permanently). Adding existing handles
+   as contacts never counts — they already have standing. At `threshold`
+   (default 10): a flagged-sponsor alert lands in the admin panel, and
+   when `auto_pause` (default on) `spread_ok` flips false for `cooldown`
+   (default = the seasoning delay). The heuristic is **dormant until the
+   site has 2 × threshold rooted accounts** — on a young site every
+   legitimate member looks like a farmer.
+
+Constitution rules (D010/D012/D016 lineage): a `false` `spread_ok` is
+**never silent** — the client learns it from its own sync status (05, 06)
+and shows why, until when, and that mods can clear it early; pauses
+expire on their own, and extending one is an explicit, logged governance
+act. Publishing is never blocked — the words still land in the snapshot
+history and stay auditable; only their propagation waits. And the real
+resolution stays social: untrusting the sponsor severs the **entire
+burst at once** (class is derived — nobody enumerates the alts), and the
+burst cannot regrow around the cut because its only root was that node.
 
 ## Governance: the Moderator mechanic (agreed model)
 

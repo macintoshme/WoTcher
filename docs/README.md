@@ -43,7 +43,10 @@ These are the load-bearing decisions; details in the linked docs.
 4. **Access is a rooted graph.** Roots = Owner/Moderators (config); class
    propagates along signed votes from vouch-capable (Trusted+) users;
    disconnected Sybil rings get nothing. Sole-sponsor loss is intended
-   behavior. (04, 06)
+   behavior. New members' vouch *spread* seasons (default 168h, tunable),
+   and one Trusted insider farming rooted alts trips a sole-sponsor burst
+   flag + auto-pause — automatic penalties are always loud, self-expiring,
+   and mod-clearable. (04, 06, D018)
 5. **Governance = Moderator majority votes.** A mod's current snapshot
    entry is their standing vote; majority direction decides; tie = no
    change; solo-mod exclusion is fail-closed and immediate; restoration is

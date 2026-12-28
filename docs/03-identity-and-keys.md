@@ -153,8 +153,8 @@ can log in as you *is* you, until humans notice — exactly as it is for
 email. If the victim's only device was the one that got phished, no
 client-side alarm ever fires; the backstop is the moderator's read-path
 query "handles whose key changed recently" (mild, D013 — read-path only,
-never a gate) and Phase-4 flags like "recent key change × vouch-volume
-spike."
+never a gate) and the Phase-4 sole-sponsor burst flag (D018), which
+catches a thief's alts exactly as it catches an insider's.
 
 ## Multi-device (the sketch's "link two clients easily")
 

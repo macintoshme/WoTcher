@@ -94,6 +94,25 @@ Two machines edited offline: the loser's PUT gets `409`, client re-merges
 (re-applies local edits onto current), retries. **No server-side merges, no
 CRDTs — CAS plus a client-side dictionary diff.**
 
+### Spread status (sync metadata, not a signed artifact)
+
+Every snapshot GET and PUT response carries the requester's own
+`vouch_spread` status — plain JSON riding the response, not a sealed
+record:
+
+```jsonc
+{ "vouch_spread": { "state": "seasoning",      // active | seasoning | paused
+                    "until": 1735977600,
+                    "reason": "new-member" } } // new-member | moderation-review
+```
+
+It describes **only the requesting handle** and is served **only to that
+handle's own session** (07-A), so it widens no disclosure. It exists so
+the client knows — before it pushes — to say "your vouch goes live ~DATE"
+or "spread paused pending moderator review; moderators can clear it
+early" (06, D018). A `seasoning`/`paused` state never blocks the PUT:
+the words are still stored and audited; only propagation waits (04).
+
 ## Server-side structure: the mailbox the server can't forge into
 
 The WoTcher keeps every accepted artifact, immutably:

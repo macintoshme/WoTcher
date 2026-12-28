@@ -147,7 +147,7 @@ Umbrella candidates: Web of Trust (descriptive), Kinship, Kindred, Vouchweb.
   see a subject's sponsor context inside governance views (case-by-case,
   moderation necessity). Friend trust-activity notifications are post-v1,
   narrowly scoped to votes touching my own contacts (non-blocking #12).
-  (07)
+  (Amended by D019: the moderation map.) (07)
 - D016 (2026-12-28): **New relationships default to `Trusted`** — user
   judgment over friction-by-default; the wizard note offers
   `PoorJudgement` ("if you don't trust this person to provide trust to
@@ -160,3 +160,27 @@ Umbrella candidates: Web of Trust (descriptive), Kinship, Kindred, Vouchweb.
   WoTcher repo is the canonical home: the service owns the wire format,
   governance semantics, and threat posture. WoTched references the docs
   cross-repo (`../WoTcher/docs/` in the workspace). (README, AGENTS files)
+- D018 (2026-12-28): **Seasoning + sole-sponsor burst heuristic** (04/07)
+  against T1's alt-account variant (a Trusted insider minting rooted alts;
+  D014+D016 make it trivial). `policy.seasoning.delay` (default 168h,
+  invite-exempt, mod-overridable) delays a new member's vouch *spread* —
+  never their access; `policy.burst` flags a sponsor who is sole sponsor
+  of ≥ threshold (default 10) newly created handles in a window
+  (registrations, not edge additions; a second sponsor edge drops the
+  handle and its sole-tree permanently; dormant until the site has
+  2 × threshold rooted accounts) and auto-pauses their spread for a
+  matching cooldown. Constitution: every automatic penalty is **loud**
+  (client learns `vouch_spread` from its own sync status — an invisible
+  penalty does not exist in this system), **self-expiring**, and
+  **mod-clearable**; and every default is a knob — values are policy
+  opinions, the config is the operator's veto. Resolution stays social:
+  untrusting the sponsor severs the whole burst at once (04). Consistent
+  with D010/D012/D016. (03, 04, 05, 06, 07, 08, ROADMAP)
+- D019 (2026-12-28): **Moderation map carve-out (amends D015).** Mods and
+  Owner may *trace* the trust graph — per-subject ancestry and the
+  site-wide map — because a moderator who cannot see why an account has
+  access cannot moderate, and a one-sponsor burst is visible as a shape.
+  Guardrails: every render audit-logged; rendered views over per-subject
+  queries, never a bulk `/graph` export; widened blast radius of a
+  stolen mod session recorded as 08 T15. Still no edge enumeration for
+  anyone outside governance. (06, 07, 08)

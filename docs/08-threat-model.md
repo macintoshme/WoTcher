@@ -30,7 +30,7 @@ here, stated explicitly:
 
 | # | Adversary | Threat | Mitigation | Residual risk |
 |---|---|---|---|---|
-| T1 | Bot farm | Sybil identities flood onboarding, vouch each other | Access must be **rooted** at Owner/Moderator config (04) — a disconnected ring gets nothing regardless of size, alias variants included (D014: each dot/plus identity stands or falls on its own, unrooted reputation = zero); invite-first launch posture; wizard note offers the `PoorJudgement` opt-out (D016) | New contacts are `Trusted` immediately (D016, accepted): infiltration speed = one Trusted user's judgment; mods + community reaction handle it; admin alias-clustering post-v1 (OPEN-QUESTIONS #11) |
+| T1 | Bot farm / alt accounts | Sybil identities flood onboarding, vouch each other — **and the sharper form (D014+D016): a Trusted insider mints their own alts** — fresh handle, one book entry + snapshot push, Trusted-rooted and vouch-capable at birth; alias variants included | Access must be **rooted** (04): a disconnected ring gets nothing, each alias variant standing or falling alone (D014); **derived-state severance** — untrust the upstream sponsor and every alt it seeded loses class at once, no enumeration needed, and the burst cannot regrow around the cut; **seasoning** (new accounts' spread delayed, default 168h); **sole-sponsor burst heuristic + auto-pause** (D018) surfaces "one node, N fresh leaves" in the mod **trust map** (D019); invite-first launch posture; `PoorJudgement` opt-out (D016) | Detection latency: an alt is live from one Trusted user's judgment until the flag or a mod catches it; auto-pause misfires on aggressive-but-legit onboarding (loud, self-expiring, mod-clearable — defaults tuned during pilot); admin alias-clustering post-v1 (OPEN-QUESTIONS #11) |
 | T2 | Data-only writer (Tier 1: SQLi, DB file access, backup restore games) | Forge/tamper/delete trust snapshots via direct storage writes | Verify-on-read: evaluation counts only signature-valid snapshots/messages (03/07) — edited entries break the seal, fabrications can't sign; slot history + Merkle checkpoints expose deletion/rollback (05); clients re-push own snapshots | Withholding from *clients* (drop history the honest server should serve) → witnesses for messages; UX must distinguish "server silent" from "denied" |
 | T3 | Site operator | Exfiltrate users' social graph | Wizard = per-site publish consent (04, 06) — the *permanent* privacy boundary (D009, no client-evaluated mode exists); server stores only consented edges | Cross-site correlation by the same operator (two sites, one owner); publish-minimal defaults + user-level controls |
 | T4 | Moderator (solo) | Exclude anyone instantly (fail-closed by design) | Accepted: single-mod exclusion is intended behavior (04); restore needs mod majority; Owner overrules; every override is a signed visible record (audit) | A malicious mod can lock people out until other mods/Owner notice — mitigated by transparency, accepted for v1 |
@@ -42,7 +42,8 @@ here, stated explicitly:
 | T10 | Stale-state attacker | Ride old verdicts after vote/override change | Verdict `exp` ≤ 120 s; sessions re-validate on `policy_epoch` bump; latest-snapshot semantics flip state immediately | Sub-window abuse is a timing choice, visible in logs |
 | T11 | DB theft (Tier 1 read-only variant) | Impersonate users / mint access | Dump = public keys + signed public snapshots/messages + hashes; no user secrets ever touch the server; handles encrypted-at-rest + HMAC-indexed; dump alone mints nothing (T2 mechanics) | Handle↔key pointer data is itself graph-adjacent — disk encryption + file perms |
 | T12 | Replay (sketch's explicit worry) | Resubmit old snapshots to resurrect old edges / another site | `base_slot` CAS (05) rejects stale versions; `site` origin binding makes cross-site replay signature-invalid; `iat` window; latest-wins means "resurrect an old dictionary" is just a fresh push the issuer deliberately made | None material for v1 |
-| T13 | Credential thief | Steal site login → publish snapshot under victim's handle with a fresh key → inherit reputation | Write path indifferent, detection user-side (D010/D012): **takeover alarm** on the old key's next sync (current snapshot sealed by a stranger key); "that wasn't me" files a signed report + counter-rebind/password-reset guidance; mods read snapshot history ("key changed recently", read-path only, D013); response is social (counter-rebind / mod untrust / site authn); theft is email-parity **by design** | Single-device victim = no surviving alarm — mod queries + Phase-4 "recent key change × vouch spike" flag are the backstop; accepted |
+| T13 | Credential thief | Steal site login → publish snapshot under victim's handle with a fresh key → inherit reputation | Write path indifferent, detection user-side (D010/D012): **takeover alarm** on the old key's next sync (current snapshot sealed by a stranger key); "that wasn't me" files a signed report + counter-rebind/password-reset guidance; mods read snapshot history ("key changed recently", read-path only, D013); response is social (counter-rebind / mod untrust / site authn); theft is email-parity **by design** | Single-device victim = no surviving alarm — mod queries + the Phase-4 sole-sponsor burst flag (D018, which catches the thief's alts the same way it catches an insider's) are the backstop; accepted |
+| T15 | Stolen mod session / mod key | Read the site's whole trust graph through the moderation map (D019 carve-out) | Every map/ancestry render is audit-logged (mod key, subject root, time); no bulk-export endpoint — scraping means paging a rendered UI; suspected key → revocation + config epoch bump | Screenshot exfiltration is unpreventable at any tier — detected via audit, not stopped; wizard publish-consent remains the volume bound on what the map can even contain |
 | T14 | Site operator, honest code, bad intent (Tier 2) | Silently grant an ally access, or censor a user | Can't forge signatures (would need a user's key); config-level grants (anchors, owner swap) are *their own* legitimate powers but change `policy_epoch` → sessions re-validate; withholding/censoring detectable via checkpoints + witnesses (05); their fabrications are never verifiable outside their own site | A site is ultimately its operator's — local misbehavior by the party you can't cryptographically bind is inherent to self-hosting; detection + exit with signed snapshots is the answer |
 
 ## Explicit accepted risks (v1)
@@ -62,9 +63,10 @@ here, stated explicitly:
    key) and no code execution**, and must fail to produce any accepted
    access decision without a valid client signature (property test over
    the log + evaluation layers).
-2. **Sybil simulation:** N=1000 honest / 100 colluding fresh identities —
-   colluders must get zero class (disconnected from roots) and zero
-   vouch-weight; metrics reported.
+2. **Sybil simulation (disconnected):** N=1000 honest / 100 colluding
+   fresh identities — colluders must get zero class (disconnected from
+   roots) and zero vouch-weight; metrics reported. The *connected*
+   variant (one Trusted insider seeding the ring) is test 7.
 3. **Tamper-evidence:** bit-flip / drop / roll back snapshots at rest →
    seal invalid or checkpoint mismatch on client pull (05) with the loud
    UI state in 06.
@@ -77,3 +79,10 @@ here, stated explicitly:
    read-path key-change query surfaces the event.
 6. Fuzz the snapshot/message parser (canonical JSON edge cases, unknown
    fields, huge entry maps, duplicate keys, non-canonical encodings).
+7. **Burst detection (D018, T1 connected variant):** one Trusted sponsor
+   creates 12 sole-sponsored handles inside a window → heuristic fires at
+   window end, flagged-sponsor alert appears, auto-pause engages with the
+   `vouch_spread` status visible to the client (05); adding a second
+   sponsor edge to one handle drops it (and its sole-tree) from the
+   count; untrusting the sponsor severs every surviving alt in one
+   evaluation; site dormant below 2 × threshold rooted accounts.

@@ -33,7 +33,9 @@ it passes.
 
 ## Phase 2 — Middleware & verdicts
 
-- [ ] `/verdict` endpoint; graph evaluation (04) from derived state.
+- [ ] `/verdict` endpoint; graph evaluation (04) from derived state,
+      including the spread gate (`spread_ok`: seasoning + pause, D018) and
+      the `vouch_spread` status on API A responses (05).
 - [ ] Session grant → token rotation with reuse detection (02).
 - [ ] npm middleware `wotGuard` + example app (OIDC demo with fake IdP).
 - [ ] Deny page: explains *why* + how to get vouched for (04 onboarding).
@@ -48,7 +50,8 @@ it passes.
 - [ ] Address book (global) + site overlays + join wizard with **publish
       consent per entry**.
 - [ ] Book-edit flows with explicit confirmations; CAS sync with
-      re-merge; tamper + takeover alarms (03/06).
+      re-merge; tamper + takeover alarms (03/06); `vouch_spread` status
+      surfaced (seasoning/pause copy, D018).
 - [ ] Encrypted backup/restore (Argon2id + AES-GCM) — local file only.
 - **Gate:** end-to-end on real browsers (Chrome + Firefox): A (Trusted)
   adds+vouches B → B gets access at the site; A removes B → B locked out
@@ -61,15 +64,19 @@ it passes.
       change), Owner override; audit views (04).
 - [ ] Reports (signed, attributed, mod-visible, encrypted evidence blobs).
 - [ ] Notifications: takeover alarm, tamper alarm, override against you.
-- [ ] Governance flag: "recent key change × vouch-volume spike"
-      (read-path only, D013).
+- [ ] Sole-sponsor burst heuristic + admin trust map: flagged-sponsor
+      list, per-subject ancestry, audited site-wide map, pause/override
+      actions (04/07, D018/D019); generalizes the D013 key-change flag.
+- [ ] Governance-entry affordances: mod governance-only entries +
+      contact-delete warning about the lost standing vote (06).
 - [ ] Wizard trust-health screens: the new-relationship note ("if you
       don't trust this person to provide trust to others, set them to
       PoorJudgement", D016) and **sole-sponsor warning** ("you have
       exactly one trust relationship here — if that one link goes, your
       access goes").
 - **Gate:** governance transcript fully reconstructable from the log;
-  Sybil simulation passes (08/2); sole-sponsor warning verified in wizard.
+  Sybil simulations pass (08/2); burst detection passes (08/7);
+  sole-sponsor warning verified in wizard.
 
 ## Phase 5 — Post-MVP (pick by demand)
 
