@@ -1,0 +1,10 @@
+{
+  "description": "mod pause act with absolute end verifies (TEST ONLY)",
+  "kind": "artifact",
+  "expect": {
+    "valid": true
+  },
+  "origin": "https://wot.example.net",
+  "now": 1735372800,
+  "raw": "{\"kind\":\"governance\",\"op\":\"pause\",\"published_at\":1735372800,\"sig\":\"eyJhbGciOiJFZDI1NTE5IiwiYjY0IjpmYWxzZSwia2lkIjoid290MXkzeXo3NDhtZ2o2dDZzcWh6and6OHl2Y3M2Z2ZzenRybHdjZTY3MDhmajlrZjBuYXBjM3F0d21lZHIifQ..81HMjpoGMurC0JPNT40XO8AqcTmHcohY-xxXCU_g2vTIhHU4tDKUGwJg1t-5A-Md1aH0nWLe4n2FfUprps1-CQ\",\"site\":\"https://wot.example.net\",\"sub\":\"dave@example.com\",\"type\":\"message\",\"until\":1735977600,\"v\":1}"
+}

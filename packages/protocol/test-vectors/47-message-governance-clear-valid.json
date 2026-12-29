@@ -1,0 +1,10 @@
+{
+  "description": "clear act (no until, key-id sub) verifies (TEST ONLY)",
+  "kind": "artifact",
+  "expect": {
+    "valid": true
+  },
+  "origin": "https://wot.example.net",
+  "now": 1735372800,
+  "raw": "{\"kind\":\"governance\",\"op\":\"clear\",\"published_at\":1735372800,\"sig\":\"eyJhbGciOiJFZDI1NTE5IiwiYjY0IjpmYWxzZSwia2lkIjoid290MTBnenB2a3I1bXk0a3VlNHIyNm5hdnR3eWpxaGxyNHVsNnB5Y2g1eXBmaDl2cDljMGZ6eHF3cHZkYXoifQ..h2iWqeIl8b32niS2pkvbNzvFYi04JDbz7aUpP4WOrW6CLS9QTkGaR9-NiwQzTMu9tH0PO47j-PjTO-xQsOa5Dg\",\"site\":\"https://wot.example.net\",\"sub\":\"wot1trsac73ujdxx0whfv8ue0fk3tftc7t66x2952hukgj4etdv5m5dqm2dzpg\",\"type\":\"message\",\"v\":1}"
+}

@@ -1,0 +1,11 @@
+{
+  "description": "pause without an end time is rejected (pauses must self-expire, D018) (TEST ONLY)",
+  "kind": "artifact",
+  "expect": {
+    "valid": false,
+    "code": "schema"
+  },
+  "origin": "https://wot.example.net",
+  "now": 1735372800,
+  "raw": "{\"kind\":\"governance\",\"op\":\"pause\",\"published_at\":1735372800,\"sig\":\"eyJhbGciOiJFZDI1NTE5IiwiYjY0IjpmYWxzZSwia2lkIjoid290MXkzeXo3NDhtZ2o2dDZzcWh6and6OHl2Y3M2Z2ZzenRybHdjZTY3MDhmajlrZjBuYXBjM3F0d21lZHIifQ..sWj996c6diEmXcH13GkBaCuGIPU5OeRGHlSDtAV0359ZoLDQgDA5rDj9gb9_KzT9A0hoH3FCxRVvoUP7OCNVDQ\",\"site\":\"https://wot.example.net\",\"sub\":\"dave@example.com\",\"type\":\"message\",\"v\":1}"
+}

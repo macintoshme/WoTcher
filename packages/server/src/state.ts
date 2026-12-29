@@ -3,10 +3,12 @@ import {
   evaluateGraph,
   isSnapshot,
   isMessage,
+  isGovernance,
   verifyArtifact,
   VerifyError,
   type CurrentSnapshot,
   type EvalResult,
+  type GovernanceAction,
   type Report,
   type Revocation,
   type Snapshot,
@@ -85,7 +87,9 @@ export class DerivedState {
     /** latest invite record per handle, from signature-verified journal rows */
     readonly invites: Map<string, InviteRecord> = new Map(),
     /** codes present in the redemption ledger */
-    readonly redeemedCodes: Set<string> = new Set()
+    readonly redeemedCodes: Set<string> = new Set(),
+    /** signature-verified governance acts (pause/clear/seasoning), journal order */
+    readonly governance: { row: JournalRow; action: GovernanceAction }[] = []
   ) {}
 
   /** D021: handles whose Owner invite currently roots them as Trusted —
@@ -198,6 +202,7 @@ export function deriveState(db: DatabaseSync, cfg: Config, now: number): Derived
   const reports: { row: JournalRow; report: Report }[] = [];
   const revocations: { row: JournalRow; revocation: Revocation }[] = [];
   const invites = new Map<string, InviteRecord>();
+  const governance: { row: JournalRow; action: GovernanceAction }[] = [];
   const keyChanges: KeyChangeEvent[] = [];
   const tamper: TamperReport[] = [];
 
@@ -269,6 +274,8 @@ export function deriveState(db: DatabaseSync, cfg: Config, now: number): Derived
             signerKeyId: signer.kid,
           });
         }
+      } else if (artifact.kind === 'governance') {
+        governance.push({ row, action: artifact });
       } else {
         reports.push({ row, report: artifact });
       }
@@ -313,7 +320,8 @@ export function deriveState(db: DatabaseSync, cfg: Config, now: number): Derived
     cfg,
     now,
     invites,
-    redeemedCodes
+    redeemedCodes,
+    governance
   );
 }
 

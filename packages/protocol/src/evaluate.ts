@@ -44,6 +44,15 @@ export interface EvalConfig {
    * service computes account age / pause state; the evaluator just obeys. */
   spreadGatedHandles?: string[];
   /**
+   * Directed spread gates (D022): edge issuer→subject does not propagate.
+   * The service uses these for spread pauses, which must hold propagation
+   * to handles created *during* the pause while existing edges keep their
+   * class — a pause is not severance (04/08/7: alts survive an auto-pause;
+   * untrusting is the severing act). The service knows creation times,
+   * so it computes the pairs; the evaluator stays clock-free and obeys.
+   */
+  spreadGatedPairs?: { issuer: string; subject: string }[];
+  /**
    * Handles with a currently-valid Owner invite (D021). The service checks
    * signer/exp/redemption against the journal; here they root as `trusted`
    * exactly like anchors — the invite *is* a root-level endorsement (04).
@@ -101,6 +110,10 @@ export function evaluateGraph(input: { snapshots: CurrentSnapshot[] }, cfg: Eval
 
   const revoked = new Set(cfg.revokedKeyIds ?? []);
   const gated = new Set(cfg.spreadGatedHandles ?? []);
+  // directed gates, resolved to entities so both address spellings bind (D020c)
+  const gatedPairs = new Set(
+    (cfg.spreadGatedPairs ?? []).map((p) => `${entity(p.issuer)}\u0000${entity(p.subject)}`)
+  );
   const active = snapshots.filter((s) => !revoked.has(s.signerKeyId));
 
   const ownerE = entity(cfg.ownerKeyId);
@@ -185,6 +198,7 @@ export function evaluateGraph(input: { snapshots: CurrentSnapshot[] }, cfg: Eval
       if (overrides.get(issuer) === 'denied') continue; // override-demoted below Trusted
       for (const [node, entry] of Object.entries(s.snapshot.entries)) {
         const target = entity(node);
+        if (gatedPairs.has(`${issuer}\u0000${target}`)) continue; // D022: paused edge holds, class stays put
         const next = maxClass(classes.get(target) ?? null, entryClass(entry.level));
         if (classRank(next) > classRank(classes.get(target) ?? null)) {
           classes.set(target, next);

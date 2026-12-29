@@ -276,6 +276,12 @@ export function createApp(deps: AppDeps): Hono<Vars> {
         // and travel on API B with the service token (07)
         throw new ApiError(400, 'schema', 'invite artifacts go to POST /api/v1/invite');
       }
+      if (artifact.kind === 'governance') {
+        // same: a mod/Owner act arrives on the governance actions route,
+        // where the signer is checked against config (07). This route must
+        // not be a way for any member to inject pauses or clears.
+        throw new ApiError(400, 'schema', 'governance acts go to POST /api/v1/governance/actions');
+      }
       if (st.revokedKeyIds.has(signer.kid)) throw new ApiError(403, 'revoked', 'signing key has a published revocation');
 
       if (artifact.kind === 'report') {

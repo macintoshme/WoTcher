@@ -85,7 +85,7 @@ const evalVector = (
   name: string,
   description: string,
   snapshots: { who: keyof typeof K & string; handle: string; entries?: Entries; over?: Partial<SnapshotDef> }[],
-  config: { owner: string; moderators: string[]; anchors?: string[]; spreadGate?: string[]; revoked?: string[] },
+  config: { owner: string; moderators: string[]; anchors?: string[]; spreadGate?: string[]; spreadGatePairs?: [string, string][]; revoked?: string[] },
   subjects: Record<string, unknown>
 ) =>
   write(name, {
@@ -381,6 +381,44 @@ evalVector('44-eval-key-id-entry', 'entry addressing a key id reaches the bound 
   ],
   cfg(),
   { [H.alice]: { class: 'trusted', access: true } });
+
+evalVector('45-eval-pair-gate', 'directed spread gates (D022): a paused edge holds while existing edges keep class; a second sponsor rescues',
+  [
+    { who: 'owner', handle: H.owner, entries: { [H.alice]: { level: 'trusted' } } },
+    { who: 'alice', handle: H.alice, entries: { [H.dave]: { level: 'trusted' }, [H.erin]: { level: 'trusted' }, [H.carol]: { level: 'trusted' } } },
+    { who: 'mod1', handle: H.mod1, entries: { [H.carol]: { level: 'trusted' } } },
+  ],
+  // alice is spread-paused: propagation to the fresh targets (erin, carol)
+  // is held; dave (pre-pause edge) keeps standing; carol lands via mod1.
+  cfg({ spreadGatePairs: [[H.alice, H.erin], [H.alice, H.carol]] }),
+  {
+    [H.dave]: { class: 'trusted', access: true },
+    [H.erin]: { class: null, access: false, vouchCapable: false },
+    [H.carol]: { class: 'trusted', access: true },
+  });
+
+/* -------- governance actions (D018/D022) -------- */
+
+{
+  const def = {
+    v: 1, type: 'message', kind: 'governance', site: SITE, published_at: NOW,
+    op: 'pause', sub: H.dave, until: NOW + 7 * 86400,
+  };
+  artifactVector('46-message-governance-pause-valid', 'mod pause act with absolute end verifies', { valid: true }, manualSign(def, K.mod1));
+}
+{
+  const def = {
+    v: 1, type: 'message', kind: 'governance', site: SITE, published_at: NOW,
+    op: 'clear', sub: K.dave.keyId,
+  };
+  artifactVector('47-message-governance-clear-valid', 'clear act (no until, key-id sub) verifies', { valid: true }, manualSign(def, K.owner));
+}
+artifactVector(
+  '48-message-governance-pause-no-until',
+  "pause without an end time is rejected (pauses must self-expire, D018)",
+  { valid: false, code: 'schema' },
+  manualSign({ v: 1, type: 'message', kind: 'governance', site: SITE, published_at: NOW, op: 'pause', sub: H.dave }, K.mod1)
+);
 
 /* -------- CAS -------- */
 

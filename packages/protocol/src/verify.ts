@@ -5,6 +5,7 @@ import {
   LIMITS,
   summarizeZod,
   type Artifact,
+  type GovernanceAction,
   type Invite,
   type Message,
   type Snapshot,
@@ -76,6 +77,19 @@ export function verifyArtifact<A extends Artifact = Artifact>(
   }
   const artifact = result.data as Artifact;
 
+  // Cross-field pairing the shape layer cannot express (see governanceSchema):
+  // pause/seasoning state an end, clear must not (D018: a pause without an
+  // expiry does not exist in this system).
+  if (
+    isGovernance(artifact) &&
+    (artifact.op === 'clear' ? artifact.until !== undefined : artifact.until === undefined)
+  ) {
+    throw new VerifyError(
+      'schema',
+      artifact.op === 'clear' ? "governance 'clear' must omit until" : `governance '${artifact.op}' requires until`
+    );
+  }
+
   const past = ctx.window?.past ?? TIME_PAST_SECONDS;
   const future = ctx.window?.future ?? TIME_FUTURE_SECONDS;
   if (artifact.published_at < ctx.now - past || artifact.published_at > ctx.now + future) {
@@ -100,6 +114,8 @@ export function verifyArtifact<A extends Artifact = Artifact>(
 export const isSnapshot = (a: Artifact): a is Snapshot => a.type === 'snapshot';
 export const isMessage = (a: Artifact): a is Message => a.type === 'message';
 export const isInvite = (a: Artifact): a is Invite => a.type === 'message' && a.kind === 'invite';
+export const isGovernance = (a: Artifact): a is GovernanceAction =>
+  a.type === 'message' && a.kind === 'governance';
 
 export function verifySnapshot(raw: string, ctx: VerifyContext): Verified<Snapshot> {
   return verifyArtifact<Snapshot>(raw, ctx, isSnapshot);

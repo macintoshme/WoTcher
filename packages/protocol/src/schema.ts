@@ -152,13 +152,55 @@ export const inviteSchema = z.object({ ...inviteShape, sig: sigString }).strict(
 export const inviteNoSigSchema = z.object(inviteShape).strict();
 export type Invite = z.infer<typeof inviteSchema>;
 
-export const messageSchema = z.discriminatedUnion('kind', [reportSchema, revocationSchema, inviteSchema]);
+/**
+ * Governance action (07-B: /api/v1/governance/actions; D018/D019/D022).
+ * A signed act by the Owner or a Moderator over a subject account — the
+ * journal is the transcript, so every act lands here, never in a mutable
+ * column. The SERVICE enforces the signer is Owner/Moderator (config);
+ * state derivation re-checks (a rotated config makes stale acts inert).
+ *  - `pause`: spread pause (propagation to handles created from now on is
+ *    held; existing edges keep their class — a pause is not severance,
+ *    untrusting is). Ends at `until` (absolute); self-expiring (D018).
+ *  - `clear`: retire any standing pause for the sub and suppress the burst
+ *    firing current at this act — new sole-tree growth re-arms it.
+ *  - `seasoning`: per-account override of the seasoning end (`until`; 0 =
+ *    exempt now, later = extend). "every default is a knob" (D018).
+ * Re-issuing `pause`/`seasoning` extends — an explicit, logged governance
+ * act (04: extending a pause is never automatic).
+ * Pairing rule — `pause`/`seasoning` REQUIRE `until`, `clear` must OMIT it
+ * (a pause without an end is banned by D018): enforced in `verifyArtifact`,
+ * because a nested discriminator would break the outer `kind` union in
+ * zod v3, and an un-expressible-in-shape rule must fail-closed anyway.
+ */
+const governanceShape = {
+  v: z.literal(1),
+  type: z.literal('message'),
+  kind: z.literal('governance'),
+  site: originUrl,
+  published_at: uintSafe,
+  op: z.enum(['pause', 'clear', 'seasoning']),
+  // handle or key id — entries-style addressing resolves to one entity (D020c)
+  sub: subjectKey,
+  until: uintSafe.optional(),
+};
+
+export const governanceSchema = z.object({ ...governanceShape, sig: sigString }).strict();
+export const governanceNoSigSchema = z.object(governanceShape).strict();
+export type GovernanceAction = z.infer<typeof governanceSchema>;
+
+export const messageSchema = z.discriminatedUnion('kind', [
+  reportSchema,
+  revocationSchema,
+  inviteSchema,
+  governanceSchema,
+]);
 export const messageNoSigSchema = z.discriminatedUnion('kind', [
   reportNoSigSchema,
   revocationNoSigSchema,
   inviteNoSigSchema,
+  governanceNoSigSchema,
 ]);
-export type Message = Report | Revocation | Invite;
+export type Message = Report | Revocation | Invite | GovernanceAction;
 
 // Zod 3 forbids duplicate discriminator values across union options, so the
 // artifact layer is a plain union; `type`+`kind` literals still make the
