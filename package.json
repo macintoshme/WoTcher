@@ -17,6 +17,7 @@
   },
   "scripts": {
     "lint": "eslint .",
-    "test": "npm test --workspaces --if-present"
+    "test": "npm test --workspaces --if-present",
+    "build": "npm run build -w @wotcher/protocol && npm run build -w @wotcher/server && npm run build -w @wotcher/guard && npm run build -w @wotcher/example-app"
   }
 }
