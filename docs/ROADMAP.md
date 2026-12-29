@@ -52,15 +52,15 @@ it passes.
 
 ## Phase 3 — WoTched MVP (the trust round-trip)
 
-- [ ] Key ceremony, non-extractable key, `chrome.storage`/IndexedDB book (06).
-- [ ] Discovery (`/.well-known/wotcher`), inventory, first-snapshot
+- [x] Key ceremony, non-extractable key, `chrome.storage`/IndexedDB book (06).
+- [x] Discovery (`/.well-known/wotcher`), inventory, first-snapshot
       publish (= bind, D011), session token handling.
-- [ ] Address book (global) + site overlays + join wizard with **publish
+- [x] Address book (global) + site overlays + join wizard with **publish
       consent per entry**.
-- [ ] Book-edit flows with explicit confirmations; CAS sync with
+- [x] Book-edit flows with explicit confirmations; CAS sync with
       re-merge; tamper + takeover alarms (03/06); `vouch_spread` status
       surfaced (seasoning/pause copy, D018).
-- [ ] Encrypted backup/restore (Argon2id + AES-GCM) — local file only.
+- [x] Encrypted backup/restore (Argon2id + AES-GCM) — local file only.
 - **Gate:** end-to-end on real browsers (Chrome + Firefox): A (Trusted)
   adds+vouches B → B gets access at the site; A removes B → B locked out
   within one TTL; backup→second machine keeps identity and continues
