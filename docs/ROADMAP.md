@@ -70,9 +70,10 @@ it passes.
         with a self-signed cert, loads the unpacked MV3 build, and drives
         the full story through the popup UI, asserting the verdict and
         slot continuations server-side.
-  - [ ] Firefox: needs an MV3 background shim (`background.scripts` vs
-        `service_worker`); `web-ext lint` runs advisory in CI. Manual
-        checklist on release day until automated.
+  - [ ] Firefox: manifest is Firefox-compatible (background.scripts
+        fallback + gecko id; `web-ext lint` green in CI as advisory).
+        Remaining: one manual walkthrough on a real Firefox install —
+        our automation lane is Chromium-only.
 
 ## Phase 4 — Governance & trust health
 
