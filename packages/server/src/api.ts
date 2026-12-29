@@ -1,4 +1,5 @@
 import { Hono, type Context } from 'hono';
+import { cors } from 'hono/cors';
 import { timingSafeEqual } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import {
@@ -57,6 +58,22 @@ export function createApp(deps: AppDeps): Hono<Vars> {
   const now = deps.now ?? (() => Math.floor(Date.now() / 1000));
   const log = deps.log ?? ((m: string) => console.error(`[wotcher] ${m}`));
   const app = new Hono<Vars>();
+
+  // API A is called from an EXTENSION origin (WoTched's service worker), so
+  // it must survive a CORS preflight. Safe by construction: every API A
+  // mutation authenticates with a bearer token (session or service), never
+  // cookies — there is no ambient authority for a cross-origin request to
+  // ride, so `credentials` stays off and the origin is reflected as-is.
+  app.use(
+    '/api/v1/*',
+    cors({
+      origin: (origin) => origin || '*',
+      allowMethods: ['GET', 'POST', 'PUT', 'OPTIONS'],
+      allowHeaders: ['authorization', 'content-type'],
+      maxAge: 600,
+      credentials: false,
+    })
+  );
 
   app.onError((err, c) => {
     if (err instanceof ApiError) return c.json(err.toBody(), err.status as 400);

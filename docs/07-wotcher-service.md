@@ -43,6 +43,12 @@ bump** (05) — verdicts carry the epoch so mid-flight sessions re-validate.
 
 ### A. Extension API (public, client-signature authenticated)
 
+Callers are browser extensions — a different origin by construction — so
+these routes answer CORS preflights (reflected origin, `authorization` +
+`content-type`, no `credentials`). This is safe by construction: API A
+authenticates with bearer tokens and client signatures only, never
+cookies, so a cross-origin request carries no ambient authority to ride.
+
 | Route | Method | Notes |
 |---|---|---|
 | `/.well-known/wotcher` | GET | discovery doc: origin, policy digest, service pubkey |
