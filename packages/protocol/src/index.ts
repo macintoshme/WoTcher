@@ -10,4 +10,5 @@ export * from './verify.js';
 export * from './build.js';
 export * from './cas.js';
 export * from './evaluate.js';
+export * from './verdict.js';
 export * from './vectors.js';

@@ -21,10 +21,14 @@ export const LIMITS = {
 
 const uintSafe = z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER);
 
+/** exported for verdict/checkpoint-style artifacts built on the same primitives */
+export const uintSafeSchema = uintSafe;
+
 const subjectKey = z.string().refine(
   (k) => isNormalizedHandle(k) || isKeyId(k),
   { message: 'subject key must be a normalized handle or a valid wot1 key id' }
 );
+export const subjectKeySchema = subjectKey;
 
 const originUrl = z.string().refine((s) => {
   try {
@@ -41,6 +45,7 @@ const originUrl = z.string().refine((s) => {
     return false;
   }
 }, { message: 'site must be a bare https origin' });
+export const originUrlSchema = originUrl;
 
 const sigString = z.string().min(20).max(LIMITS.sigStringChars);
 const byteBounded = (max: number, msg: string) =>
@@ -117,9 +122,43 @@ export const revocationNoSigSchema = z.object(revocationShape).strict();
 export type Report = z.infer<typeof reportSchema>;
 export type Revocation = z.infer<typeof revocationSchema>;
 
-export const messageSchema = z.discriminatedUnion('kind', [reportSchema, revocationSchema]);
-export const messageNoSigSchema = z.discriminatedUnion('kind', [reportNoSigSchema, revocationNoSigSchema]);
-export type Message = Report | Revocation;
+/**
+ * Owner invite (04 "Onboarding a stranger" step 3; 07-B /api/v1/invite).
+ * D021: the invite is a root-level endorsement — while valid it classes the
+ * invitee `trusted` exactly like an anchor (evaluator `invitedHandles`), and
+ * redeeming it with the invitee's first session grant also lifts seasoning.
+ * `op: 'revoke'` retires both. Validity is service-side bookkeeping
+ * (journal + redemption ledger); the wire object is just the Owner's claim.
+ */
+const inviteCode = z
+  .string()
+  .regex(/^[0-9a-f]{32}$/, 'invite code must be 16 random bytes, hex');
+
+const inviteShape = {
+  v: z.literal(1),
+  type: z.literal('message'),
+  kind: z.literal('invite'),
+  site: originUrl,
+  published_at: uintSafe,
+  op: z.enum(['create', 'revoke']),
+  // invites address a handle — the invitee needs no key (04)
+  sub: z.string().refine(isNormalizedHandle, { message: 'invite sub must be a normalized handle' }),
+  code: inviteCode,
+  // redemption deadline; after it an unredeemed invite is inert (04: TTL)
+  exp: uintSafe,
+};
+
+export const inviteSchema = z.object({ ...inviteShape, sig: sigString }).strict();
+export const inviteNoSigSchema = z.object(inviteShape).strict();
+export type Invite = z.infer<typeof inviteSchema>;
+
+export const messageSchema = z.discriminatedUnion('kind', [reportSchema, revocationSchema, inviteSchema]);
+export const messageNoSigSchema = z.discriminatedUnion('kind', [
+  reportNoSigSchema,
+  revocationNoSigSchema,
+  inviteNoSigSchema,
+]);
+export type Message = Report | Revocation | Invite;
 
 // Zod 3 forbids duplicate discriminator values across union options, so the
 // artifact layer is a plain union; `type`+`kind` literals still make the

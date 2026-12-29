@@ -36,14 +36,19 @@ it passes.
 
 ## Phase 2 — Middleware & verdicts
 
-- [ ] `/verdict` endpoint; graph evaluation (04) from derived state,
+- [x] `/verdict` endpoint; graph evaluation (04) from derived state,
       including the spread gate (`spread_ok`: seasoning + pause, D018) and
       the `vouch_spread` status on API A responses (05).
-- [ ] Session grant → token rotation with reuse detection (02).
-- [ ] npm middleware `wotGuard` + example app (OIDC demo with fake IdP).
-- [ ] Deny page: explains *why* + how to get vouched for (04 onboarding).
+- [x] Session grant → token rotation with reuse detection (02).
+- [x] npm middleware `wotGuard` + example app (OIDC demo with fake IdP).
+- [x] Deny page: explains *why* + how to get vouched for (04 onboarding).
+- [x] Owner invites end-to-end: `wotcher invite` mints Owner-signed
+      records; `/api/v1/invite` journals them; redemption at login lifts
+      seasoning; `invitedHandles` roots the invitee (D021).
 - **Gate:** demo app allows Owner/invited/vouched, denies strangers, and
   reflects a re-voted-out user within one verdict TTL; replay T12 passes.
+  ✔ `packages/example` (demo + e2e test) covers every claim; 104 tests
+  green (protocol 45, server 47, guard 11, e2e 1).
 
 ## Phase 3 — WoTched MVP (the trust round-trip)
 

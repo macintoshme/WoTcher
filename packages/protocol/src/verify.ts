@@ -1,6 +1,14 @@
 import { canonicalBytes, jwsVerify, type JwsSignerInfo } from './jws.js';
 import { strictParse } from './strict-json.js';
-import { artifactNoSigSchema, LIMITS, summarizeZod, type Artifact, type Snapshot, type Message } from './schema.js';
+import {
+  artifactNoSigSchema,
+  LIMITS,
+  summarizeZod,
+  type Artifact,
+  type Invite,
+  type Message,
+  type Snapshot,
+} from './schema.js';
 import { VerifyError } from './errors.js';
 
 /**
@@ -91,6 +99,7 @@ export function verifyArtifact<A extends Artifact = Artifact>(
 
 export const isSnapshot = (a: Artifact): a is Snapshot => a.type === 'snapshot';
 export const isMessage = (a: Artifact): a is Message => a.type === 'message';
+export const isInvite = (a: Artifact): a is Invite => a.type === 'message' && a.kind === 'invite';
 
 export function verifySnapshot(raw: string, ctx: VerifyContext): Verified<Snapshot> {
   return verifyArtifact<Snapshot>(raw, ctx, isSnapshot);

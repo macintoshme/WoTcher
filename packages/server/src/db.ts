@@ -67,6 +67,17 @@ CREATE TABLE IF NOT EXISTS used_grants (
   used_at INTEGER NOT NULL
 );
 
+-- invite redemption ledger (D021). The journal holds the Owner's signed
+-- create/revoke records (the durable truth); this table records that a
+-- redemption *happened* so a code cannot be spent twice. Revoking clears
+-- the row so a re-issue with the same code could work, but the journal
+-- revoke record is what actually cuts the class.
+CREATE TABLE IF NOT EXISTS invite_redemptions (
+  code        TEXT PRIMARY KEY,
+  handle      TEXT NOT NULL,
+  redeemed_at INTEGER NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS audit (
   seq    INTEGER PRIMARY KEY AUTOINCREMENT,
   at     INTEGER NOT NULL,

@@ -1,18 +1,20 @@
 #!/usr/bin/env node
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { randomBytes } from 'node:crypto';
 import { serve } from '@hono/node-server';
-import { generateKey } from '@wotcher/protocol';
+import { generateKey, normalizeHandle, signArtifact } from '@wotcher/protocol';
 import { createService } from './service.js';
 import { loadConfig, policyDigest, readSecret } from './config.js';
+import { loadOrCreateKey } from './keystore.js';
 import { encodeGrant, mintGrant } from './sessions.js';
 import { getMeta } from './db.js';
 import { journalRows } from './journal.js';
 
 /**
  * wotcher CLI (07-C, admin/local-first): keygen, init, serve, audit,
- * export, grant. Admin power lives here via filesystem custody of the
- * config + secrets — deliberately no HTTP admin surface in v1.
+ * export, grant, invite. Admin power lives here via filesystem custody of
+ * the config + secrets — deliberately no HTTP admin surface in v1.
  */
 
 const USAGE = `wotcher <command> --config <file>
@@ -22,6 +24,9 @@ const USAGE = `wotcher <command> --config <file>
   audit       --config <file>                 re-verify journal + checkpoints (exit 1 on problems)
   export      --config <file> --out <dir>     journal + checkpoints as NDJSON (backups/witnesses)
   grant       --config <file> --handle <email> [--invite-exempt] [--ttl 60]
+  invite      --config <file> --owner-key <file> --handle <email>
+                  [--op create|revoke] [--ttl 7d] [--code <hex32>]
+                                              sign an Owner invite (stdout canonical JSON)
 `;
 
 function parseArgs(argv: string[]): { cmd?: string; flags: Map<string, string> } {
@@ -137,10 +142,65 @@ function main(argv: string[]): number | null {
       return 0;
     }
 
+    case 'invite': {
+      const cfg = loadConfig(need('config'));
+      const ownerKey = loadOrCreateKey(need('owner-key'));
+      if (ownerKey.keyId !== cfg.owner) {
+        console.error(
+          `owner-key file is ${ownerKey.keyId} but config owner is ${cfg.owner} — refusing (D021 invites are Owner-signed)`
+        );
+        return 2;
+      }
+      const handle = normalizeHandle(need('handle'));
+      if (!handle) {
+        console.error('handle does not normalize');
+        return 2;
+      }
+      const op = (flags.get('op') ?? 'create') as 'create' | 'revoke';
+      if (op !== 'create' && op !== 'revoke') {
+        console.error('--op must be create or revoke');
+        return 2;
+      }
+      const code = flags.get('code') ?? randomBytes(16).toString('hex');
+      if (!/^[0-9a-f]{32}$/.test(code)) {
+        console.error('--code must be 32 hex chars (16 bytes)');
+        return 2;
+      }
+      const now = Math.floor(Date.now() / 1000);
+      const ttlSec = parseDuration(flags.get('ttl') ?? '7d');
+      // a create's exp is the redemption deadline; a revoke is immediate
+      const exp = op === 'create' ? now + ttlSec : now;
+      const artifact = signArtifact(
+        {
+          v: 1,
+          type: 'message',
+          kind: 'invite',
+          site: cfg.site.origin,
+          published_at: now,
+          op,
+          sub: handle,
+          code,
+          exp,
+        },
+        ownerKey
+      );
+      console.log(artifact);
+      console.error(`# ${op} invite for ${handle} — code: ${code} (hand to the invitee for their login)`);
+      return 0;
+    }
+
     default:
       console.error(USAGE);
       return 2;
   }
+}
+
+/** Same grammar as config durations; returns whole seconds. */
+function parseDuration(s: string): number {
+  const m = /^(\d+(\.\d+)?)(s|m|h|d)$/.exec(s);
+  if (!m) throw new Error(`bad duration: ${s} (use 60s/15m/168h/7d)`);
+  const unit = { s: 1, m: 60, h: 3600, d: 86400 }[m[3] as 's' | 'm' | 'h' | 'd'];
+  return Math.floor(parseFloat(m[1]) * unit);
 }
 
 const exitCode = main(process.argv.slice(2));

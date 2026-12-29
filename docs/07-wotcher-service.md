@@ -25,8 +25,13 @@ session:
   token_ttl: 15m
   refresh_cap: 7
   chain_window: 24h
+  grant_secret: /var/lib/wotcher/grant.key   # HMAC for middleware→WoTcher grants (07-A)
+  grant_ttl: 60s
+verdict:
+  ttl: 2m                               # knob within the 120 s protocol cap (08 T10)
 governance:
   report_rate_limit: 10/d
+  service_token: /var/lib/wotcher/service_token.key  # API B bearer (07-B)
 storage: /var/lib/wotcher/db            # SQLite first (WAL)
 witnesses: []                           # mirrors for messages (05)
 ```

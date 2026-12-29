@@ -12,7 +12,7 @@ import {
   type Snapshot,
 } from '@wotcher/protocol';
 import type { Config } from './config.js';
-import { getMeta, setMeta } from './db.js';
+import { audit, getMeta, handleHash, setMeta } from './db.js';
 import { journalRows, type JournalRow } from './journal.js';
 
 /**
@@ -53,6 +53,16 @@ export type VouchSpread =
   | { state: 'seasoning'; until: number; reason: 'new-member' }
   | { state: 'paused'; until: number; reason: 'moderation-review' };
 
+/** The latest Owner-invite journal record per invited handle (D021). */
+export interface InviteRecord {
+  seq: number;
+  sub: string;
+  code: string;
+  op: 'create' | 'revoke';
+  exp: number;
+  signerKeyId: string;
+}
+
 interface HandlePolicy {
   first_seen_at: number;
   invite_exempt: boolean;
@@ -71,8 +81,62 @@ export class DerivedState {
     readonly size: number,
     private readonly policy: Map<string, HandlePolicy>,
     private readonly cfg: Config,
-    readonly now: number
+    readonly now: number,
+    /** latest invite record per handle, from signature-verified journal rows */
+    readonly invites: Map<string, InviteRecord> = new Map(),
+    /** codes present in the redemption ledger */
+    readonly redeemedCodes: Set<string> = new Set()
   ) {}
+
+  /** D021: handles whose Owner invite currently roots them as Trusted —
+   * an un-redeemed create stands until its TTL; redemption makes it durable
+   * (04: the invite IS a root-level endorsement; a keyless invitee must be
+   * able to get in, so redemption can never be the gate). */
+  invitedHandles(): string[] {
+    const out: string[] = [];
+    for (const rec of this.invites.values()) {
+      if (rec.op !== 'create' || rec.signerKeyId !== this.cfg.owner) continue;
+      if (this.redeemedCodes.has(rec.code) || rec.exp > this.now) out.push(rec.sub);
+    }
+    return out;
+  }
+
+  /**
+   * Redeem an invite code against a handle at session-mint time.
+   * Never rejects the login — an invite is an additive claim, and a stale
+   * code riding in a URL must not lock anyone out; misuse is audited.
+   */
+  redeemInvite(db: DatabaseSync, code: string, handle: string): { applied: boolean; reason?: string } {
+    const ignore = (reason: string) => {
+      audit(db, 'system', 'invite.redeem_ignored', { reason, hh: handleHash(db, handle) });
+      return { applied: false, reason };
+    };
+    const rec = [...this.invites.values()].find((r) => r.code === code);
+    if (!rec) return ignore('no-current-record-for-code'); // superseded or unknown
+    if (rec.op !== 'create') return ignore('invite-revoked');
+    if (rec.signerKeyId !== this.cfg.owner) return ignore('signer-not-owner');
+    if (rec.sub !== handle) return ignore('code-for-other-handle');
+    const already = db.prepare('SELECT handle FROM invite_redemptions WHERE code = ?').get(code) as
+      | { handle: string }
+      | undefined;
+    if (already) {
+      if (already.handle !== handle) return ignore('code-spent-by-other-handle');
+      db.prepare('UPDATE handles SET invite_exempt = 1 WHERE handle = ?').run(handle);
+      return { applied: true }; // idempotent: same handle re-login
+    }
+    if (rec.exp <= this.now) return ignore('invite-expired');
+    db.prepare('INSERT OR IGNORE INTO invite_redemptions (code, handle, redeemed_at) VALUES (?,?,?)').run(
+      code,
+      handle,
+      this.now
+    );
+    db.prepare(
+      `INSERT INTO handles (handle, first_seen_at, invite_exempt) VALUES (?,?,1)
+       ON CONFLICT(handle) DO UPDATE SET invite_exempt = 1`
+    ).run(handle, this.now);
+    audit(db, 'system', 'invite.redeem', { hh: handleHash(db, handle), seq: rec.seq });
+    return { applied: true };
+  }
 
   vouchSpread(handle: string): VouchSpread {
     const p = this.policy.get(handle);
@@ -111,6 +175,7 @@ export class DerivedState {
         moderatorKeyIds: this.cfg.moderators,
         anchorKeyIds: this.cfg.policy.anchors,
         spreadGatedHandles: this.gatedHandles(),
+        invitedHandles: this.invitedHandles(),
         revokedKeyIds: [...this.revokedKeyIds],
       }
     );
@@ -132,6 +197,7 @@ export function deriveState(db: DatabaseSync, cfg: Config, now: number): Derived
   const revokedKeyIds = new Set<string>();
   const reports: { row: JournalRow; report: Report }[] = [];
   const revocations: { row: JournalRow; revocation: Revocation }[] = [];
+  const invites = new Map<string, InviteRecord>();
   const keyChanges: KeyChangeEvent[] = [];
   const tamper: TamperReport[] = [];
 
@@ -189,6 +255,20 @@ export function deriveState(db: DatabaseSync, cfg: Config, now: number): Derived
       if (artifact.kind === 'revocation') {
         revokedKeyIds.add(artifact.target);
         revocations.push({ row, revocation: artifact });
+      } else if (artifact.kind === 'invite') {
+        // latest op per invited handle wins (D021); signer is kept so the
+        // Owner-only rule survives later config changes
+        const prev = invites.get(artifact.sub);
+        if (!prev || row.seq > prev.seq) {
+          invites.set(artifact.sub, {
+            seq: row.seq,
+            sub: artifact.sub,
+            code: artifact.code,
+            op: artifact.op,
+            exp: artifact.exp,
+            signerKeyId: signer.kid,
+          });
+        }
       } else {
         reports.push({ row, report: artifact });
       }
@@ -214,6 +294,13 @@ export function deriveState(db: DatabaseSync, cfg: Config, now: number): Derived
     });
   }
 
+  // redemption ledger (D021): which invite codes have been spent
+  const redeemedCodes = new Set<string>(
+    (db.prepare('SELECT code FROM invite_redemptions').all() as unknown as { code: string }[]).map(
+      (r) => r.code
+    )
+  );
+
   return new DerivedState(
     current,
     revokedKeyIds,
@@ -224,7 +311,9 @@ export function deriveState(db: DatabaseSync, cfg: Config, now: number): Derived
     rows.length,
     policy,
     cfg,
-    now
+    now,
+    invites,
+    redeemedCodes
   );
 }
 

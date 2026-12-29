@@ -4,7 +4,11 @@ import type { DatabaseSync } from 'node:sqlite';
 import {
   canonicalize,
   casAdvance,
+  isKeyId,
   LIMITS,
+  normalizeHandle,
+  signVerdict,
+  VERDICT_MAX_TTL,
   verifyArtifact,
   VerifyError,
   type Artifact,
@@ -120,7 +124,15 @@ export function createApp(deps: AppDeps): Hono<Vars> {
     if (typeof body.grant !== 'string' || typeof body.key !== 'string') {
       throw new ApiError(400, 'schema', 'expected {grant, key}');
     }
-    return c.json(sessions.redeemGrant(body.grant, body.key));
+    const out = sessions.redeemGrant(body.grant, body.key);
+    let invite_redeemed = false;
+    if (out.invite_code) {
+      // D021: spending the code lifts seasoning + records redemption; the
+      // class it grants comes from the Owner's journal record, not this call
+      const st = deriveState(db, cfg, now());
+      invite_redeemed = st.redeemInvite(db, out.invite_code, out.handle).applied;
+    }
+    return c.json({ ...out, invite_redeemed });
   });
 
   app.post('/api/v1/session/rotate', ipLimited, async (c) => {
@@ -242,6 +254,11 @@ export function createApp(deps: AppDeps): Hono<Vars> {
       const st = deriveState(db, cfg, now());
       const { artifact, signer, sig } = verifyArtifact(raw, { now: now(), origin: cfg.site.origin });
       if (artifact.type !== 'message') throw new ApiError(400, 'schema', 'expected a message artifact');
+      if (artifact.kind === 'invite') {
+        // routing rule, not a trust rule: invites are governance objects
+        // and travel on API B with the service token (07)
+        throw new ApiError(400, 'schema', 'invite artifacts go to POST /api/v1/invite');
+      }
       if (st.revokedKeyIds.has(signer.kid)) throw new ApiError(403, 'revoked', 'signing key has a published revocation');
 
       if (artifact.kind === 'report') {
@@ -261,7 +278,7 @@ export function createApp(deps: AppDeps): Hono<Vars> {
         signerKeyId: signer.kid,
         artifactText: canonicalText(artifact, sig),
       });
-      audit(db, signer.kid, artifact.kind === 'report' ? 'report.accept' : 'revocation.accept', {
+      audit(db, signer.kid, `${artifact.kind}.accept`, {
         seq: appended.seq,
         ...(artifact.kind === 'revocation' ? { target: artifact.target } : {}),
       });
@@ -307,6 +324,102 @@ export function createApp(deps: AppDeps): Hono<Vars> {
       })),
     });
   });
+
+  // ---------------- invites (API B: publish Owner-signed records, 07) ----------------
+
+  /**
+   * POST /api/v1/invite — body is a canonical, **Owner-signed** invite
+   * artifact (created with `wotcher invite`, which holds the Owner key).
+   * Service-token authenticated. The server never forges an invite: it
+   * verifies the seal and that the signer is the configured Owner, then
+   * journals it verbatim (05: the mailbox the server can't forge into).
+   */
+  app.post('/api/v1/invite', requireServiceToken, (c) =>
+    (async () => {
+      const raw = await c.req.text();
+      if (Buffer.byteLength(raw, 'utf8') > LIMITS.artifactBytes) {
+        throw new ApiError(413, 'limits', `artifact exceeds ${LIMITS.artifactBytes} bytes`);
+      }
+      const { artifact, signer, sig } = verifyArtifact(raw, { now: now(), origin: cfg.site.origin });
+      if (artifact.type !== 'message' || artifact.kind !== 'invite') {
+        throw new ApiError(400, 'schema', 'expected an invite message artifact');
+      }
+      if (signer.kid !== cfg.owner) {
+        throw new ApiError(403, 'not-owner', 'invites must be signed by the configured Owner key');
+      }
+      const appended = journal.append({
+        kind: 'message',
+        handle: null,
+        slot: null,
+        signerKeyId: signer.kid,
+        artifactText: canonicalText(artifact, sig),
+      });
+      audit(db, signer.kid, 'invite.publish', { seq: appended.seq, op: artifact.op });
+      return c.json({
+        seq: appended.seq,
+        op: artifact.op,
+        sub: artifact.sub,
+        code: artifact.code,
+        inclusion_proof: appended.inclusion_proof,
+        checkpoint: appended.checkpoint,
+      });
+    })()
+  );
+
+  // ---------------- verdict (the only outward-facing fact, 07) ----------------
+
+  /**
+   * POST /api/v1/verdict {handle?, key?, origin} → signed verdict (05).
+   * Service-token authenticated (middleware only). The graph is evaluated
+   * fresh from signature-verified state — `exp` <= now + min(verdict.ttl,120),
+   * so a config/policy flip is reflected within one verdict lifetime (T10).
+   * `origin` must equal this site's origin (audience binding).
+   */
+  app.post('/api/v1/verdict', requireServiceToken, ipLimited, (c) =>
+    (async () => {
+      const body = (await c.req.json()) as { handle?: unknown; key?: unknown; origin?: unknown };
+      if (typeof body.origin !== 'string') throw new ApiError(400, 'schema', 'origin required');
+      if (body.origin !== cfg.site.origin) {
+        throw new ApiError(400, 'origin-mismatch', 'verdict origin does not match this site');
+      }
+      const handle = typeof body.handle === 'string' ? normalizeHandle(body.handle) : null;
+      const key = typeof body.key === 'string' ? body.key : null;
+      if (!handle && !key) throw new ApiError(400, 'schema', 'provide handle or key');
+      if (key && !isKeyId(key)) throw new ApiError(400, 'schema', 'key is not a wot1 key id');
+
+      const t = now();
+      const st = deriveState(db, cfg, t);
+      const ev = st.evaluate();
+      // resolve a key query to its bound handle, if any (the pointer is derived)
+      let subjectKey = handle;
+      if (!subjectKey && key) {
+        for (const [h, voice] of st.current) if (voice.signerKeyId === key) { subjectKey = h; break; }
+        subjectKey ??= key; // an unbound key is still a subject while keyless
+      }
+      const subj = subjectKey ? ev.subjects[subjectKey] : undefined;
+      const allow = subj?.access ?? false;
+      const level = subj?.class ?? null;
+      const ttl = Math.min(cfg.verdict.ttl, VERDICT_MAX_TTL); // T10 cap
+      const epoch = Number(getMeta(db, 'policy_epoch') ?? '0');
+      const verdictText = signVerdict(
+        {
+          v: 1,
+          typ: 'verdict',
+          iss: serviceKey.keyId,
+          aud: cfg.site.origin,
+          sub: subjectKey as string,
+          allow,
+          level,
+          policy_epoch: epoch,
+          iat: t,
+          exp: t + ttl,
+        },
+        serviceKey
+      );
+      audit(db, 'api-b', 'verdict', { hh: subjectKey ? handleHash(db, subjectKey) : null, allow });
+      return c.json({ verdict: verdictText, allow, level, policy_epoch: epoch, ttl });
+    })()
+  );
 
   return app;
 }

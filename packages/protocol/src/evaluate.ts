@@ -43,6 +43,12 @@ export interface EvalConfig {
   /** Handles whose vouch *spread* is gated (D018 seasoning/pause). The
    * service computes account age / pause state; the evaluator just obeys. */
   spreadGatedHandles?: string[];
+  /**
+   * Handles with a currently-valid Owner invite (D021). The service checks
+   * signer/exp/redemption against the journal; here they root as `trusted`
+   * exactly like anchors — the invite *is* a root-level endorsement (04).
+   */
+  invitedHandles?: string[];
   /** Key ids with a published revocation: their snapshots stop counting
    * on sight (05). */
   revokedKeyIds?: string[];
@@ -100,9 +106,16 @@ export function evaluateGraph(input: { snapshots: CurrentSnapshot[] }, cfg: Eval
   const ownerE = entity(cfg.ownerKeyId);
   const modEs = new Set([cfg.ownerKeyId, ...(cfg.moderatorKeyIds ?? [])].map(entity));
   const anchorEs = new Set((cfg.anchorKeyIds ?? []).map(entity));
+  const invitedEs = new Set(cfg.invitedHandles ?? []); // already normalized handles (04)
 
   // subject universe: roots + issuers + every entry target
-  const subjects = new Set<string>([ownerE, ...modEs, ...anchorEs, ...snapshots.map((s) => s.handle)]);
+  const subjects = new Set<string>([
+    ownerE,
+    ...modEs,
+    ...anchorEs,
+    ...invitedEs,
+    ...snapshots.map((s) => s.handle),
+  ]);
   for (const s of snapshots) for (const node of Object.keys(s.snapshot.entries)) subjects.add(entity(node));
 
   const nodeNamesOf = (e: string): string[] => {
@@ -159,6 +172,7 @@ export function evaluateGraph(input: { snapshots: CurrentSnapshot[] }, cfg: Eval
   bump(ownerE, 'owner');
   for (const m of modEs) if (m !== ownerE) bump(m, 'moderator');
   for (const a of anchorEs) bump(a, 'trusted');
+  for (const i of invitedEs) bump(entity(i), 'trusted'); // D021: invite = root-level endorsement
 
   let changed = true;
   while (changed) {

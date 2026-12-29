@@ -90,8 +90,9 @@ witnesses: []
 `;
 }
 
-export async function harness(): Promise<Harness> {
+export async function harness(opts?: { now?: () => number }): Promise<Harness> {
   const dir = mkdtempSync(join(tmpdir(), 'wotcher-test-'));
+  const clock = opts?.now ?? (() => Math.floor(Date.now() / 1000));
   const keys = {
     owner: testKey('owner'),
     mod1: testKey('mod1'),
@@ -106,12 +107,12 @@ export async function harness(): Promise<Harness> {
   const cfgPath = join(dir, 'wotcher.yaml');
   writeFileSync(cfgPath, configText(dir, keys.owner.keyId, [keys.mod1.keyId]));
 
-  const svc = createService(cfgPath, { log: () => {} });
+  const svc = createService(cfgPath, { log: () => {}, now: clock });
   const now = Math.floor(Date.now() / 1000);
 
   async function login(handle: string, key: KeyPair, inviteExempt = true): Promise<string> {
     const grant = encodeGrant(
-      mintGrant({ handle, origin: SITE, now: Math.floor(Date.now() / 1000), ttlSeconds: 60, inviteExempt }),
+      mintGrant({ handle, origin: SITE, now: clock(), ttlSeconds: 60, inviteExempt }),
       svc.grantSecret
     );
     const res = await svc.app.request('/api/v1/session', {
@@ -135,7 +136,7 @@ export async function harness(): Promise<Harness> {
         type: 'snapshot',
         site: SITE,
         base_slot: baseSlot,
-        published_at: Math.floor(Date.now() / 1000),
+        published_at: clock(),
         entries,
         ...over,
       },

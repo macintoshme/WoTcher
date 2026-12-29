@@ -27,8 +27,12 @@ export interface Service {
 const HISTORY_WINDOW = { past: 4 * 365 * 86_400, future: 300 };
 
 /** Wire the whole service from a config path (what serve/init/audit all do). */
-export function createService(configPath: string, opts?: { log?: (msg: string) => void }): Service {
+export function createService(
+  configPath: string,
+  opts?: { log?: (msg: string) => void; now?: () => number }
+): Service {
   const log = opts?.log ?? ((m: string) => console.error(`[wotcher] ${m}`));
+  const now = opts?.now ?? (() => Math.floor(Date.now() / 1000));
   const cfg = loadConfig(configPath);
   const serviceKey = loadOrCreateKey(cfg.site.service_key);
   const grantSecret = readSecret(cfg.session.grant_secret);
@@ -37,14 +41,14 @@ export function createService(configPath: string, opts?: { log?: (msg: string) =
   const policyEpoch = applyPolicyEpoch(db, policyDigest(cfg), log);
   const journal = new Journal(db, serviceKey);
   const limiter = new RateLimiter();
-  const sessions = new Sessions(db, cfg, grantSecret, () => Math.floor(Date.now() / 1000));
-  const app = createApp({ cfg, db, journal, serviceKey, sessions, limiter, serviceToken, log });
+  const sessions = new Sessions(db, cfg, grantSecret, now);
+  const app = createApp({ cfg, db, journal, serviceKey, sessions, limiter, serviceToken, now, log });
 
   const auditBoot: Service['auditBoot'] = () =>
     auditJournal(db, (row) => {
       try {
         const { artifact, signer } = verifyArtifact(row.artifact, {
-          now: Math.floor(Date.now() / 1000),
+          now: now(),
           origin: cfg.site.origin,
           window: HISTORY_WINDOW,
         });

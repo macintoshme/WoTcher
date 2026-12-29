@@ -196,3 +196,24 @@ Umbrella candidates: Web of Trust (descriptive), Kinship, Kindred, Vouchweb.
   the evaluator rejects (loudly, as a bug) one key bound to two handles
   or two snapshots for one handle — the service enforces both at
   ingestion. (04, 07, packages/protocol)
+
+- D021 (2026-12-28): **Invite mechanism, settled while building Phase 2**
+  (04 "Onboarding a stranger" step 3; 07 `/api/v1/invite`). (a) An invite
+  is a signed message artifact `{op: create|revoke, sub: handle, code,
+  exp}`. It is minted by the operator with the **Owner key held on disk**
+  (`wotcher invite`) and published to the WoTcher with the service token;
+  the server verifies the seal and Owner signer but cannot forge invites
+  any more than it can forge snapshots. Only the Owner signs them (07's
+  table says "Owner-signed"; widening to Moderators would be a config
+  knob, not added now). (b) While a `create` stands — un-revoked, before
+  `exp` — it classes its `sub` **Trusted** exactly like an anchor
+  (evaluator `invitedHandles`, same mechanism as D020a); governance deny
+  still overrides it. (c) Redemption: the first session grant carrying
+  `invite_code` spends the code (single-use, 04): the handle gains
+  `invite_exempt` (skips D018 seasoning) and the endorsement becomes
+  **persistent** — surviving `exp` — because redemption can never be the
+  gate for a keyless invitee: it only makes the invite permanent. A
+  `revoke` record cuts the class regardless of redemption. A
+  wrong/expired/spent code never blocks login (08: no silent penalties);
+  misuse is audited, and only `email_verified` gets T9-style hard
+  refusal. (04, 05, 07, packages/protocol, packages/server)

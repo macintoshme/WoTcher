@@ -65,6 +65,14 @@ export const configSchema = z
         grant_ttl: duration.default('60s'),
       })
       .strict(),
+    verdict: z
+      .object({
+        /** 08 T10: verdict lifetimes are protocol-capped at 120s; the
+         * operator tunes within that ceiling only */
+        ttl: duration.pipe(z.number().int().min(5).max(120)).default('2m'),
+      })
+      .strict()
+      .default({}),
     governance: z
       .object({
         report_rate_limit: duration
@@ -102,6 +110,7 @@ export function policyDigest(cfg: Config): string {
     anchors: cfg.policy.anchors,
     seasoning: cfg.policy.seasoning,
     burst: cfg.policy.burst,
+    verdict_ttl: cfg.verdict.ttl,
   };
   return createHash('sha256').update(canonicalBytes(material)).digest('hex');
 }

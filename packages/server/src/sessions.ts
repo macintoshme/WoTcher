@@ -31,6 +31,8 @@ const grantShape = z
     jti: z.string().min(8),
     email_verified: z.literal(true),
     invite_exempt: z.boolean().optional(),
+    /** optional D021 redemption: spend an Owner invite at this login */
+    invite_code: z.string().regex(/^[0-9a-f]{32}$/).optional(),
   })
   .strict();
 type GrantPayload = z.infer<typeof grantShape>;
@@ -61,6 +63,7 @@ export function mintGrant(opts: {
   now: number;
   ttlSeconds: number;
   inviteExempt?: boolean;
+  inviteCode?: string;
 }): GrantPayload {
   const handle = normalizeHandle(opts.handle);
   if (!handle) throw new Error(`handle does not normalize: ${JSON.stringify(opts.handle)}`);
@@ -74,6 +77,7 @@ export function mintGrant(opts: {
     jti: randomBytes(16).toString('hex'),
     email_verified: true,
     ...(opts.inviteExempt ? { invite_exempt: true } : {}),
+    ...(opts.inviteCode ? { invite_code: opts.inviteCode } : {}),
   };
 }
 
@@ -109,7 +113,10 @@ export class Sessions {
   ) {}
 
   /** Middleware → client handoff. Single-use; strict checks (08 T9). */
-  redeemGrant(grantText: string, keyClaim: string): { token: string; expires_in: number } {
+  redeemGrant(
+    grantText: string,
+    keyClaim: string
+  ): { token: string; expires_in: number; handle: string; invite_code?: string } {
     const now = this.now();
     if (!isKeyId(keyClaim)) throw new SessionError('bad-grant', 'key claim is not a wot1 key id');
 
@@ -165,7 +172,12 @@ export class Sessions {
       )
       .run(payload.handle, now, payload.invite_exempt === true ? 1 : 0);
     audit(this.db, keyClaim, 'session.redeem', { gen: 0 });
-    return { token, expires_in: this.cfg.session.token_ttl };
+    return {
+      token,
+      expires_in: this.cfg.session.token_ttl,
+      handle: payload.handle,
+      ...(payload.invite_code ? { invite_code: payload.invite_code } : {}),
+    };
   }
 
   /** Rotate (POST /session/rotate): cap the chain, detect reuse. */
