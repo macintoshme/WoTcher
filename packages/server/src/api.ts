@@ -1,0 +1,328 @@
+import { Hono, type Context } from 'hono';
+import { timingSafeEqual } from 'node:crypto';
+import type { DatabaseSync } from 'node:sqlite';
+import {
+  canonicalize,
+  casAdvance,
+  LIMITS,
+  verifyArtifact,
+  VerifyError,
+  type Artifact,
+  type KeyPair,
+  type Snapshot,
+} from '@wotcher/protocol';
+import type { Config } from './config.js';
+import { ApiError, ERROR_VERSION, VERIFY_HTTP } from './errors.js';
+import { audit, getMeta, handleHash } from './db.js';
+import type { Journal } from './journal.js';
+import { signCheckpoint } from './checkpoint.js';
+import { Sessions, SessionError, type SessionContext } from './sessions.js';
+import { deriveState } from './state.js';
+import type { RateLimiter } from './ratelimit.js';
+
+/**
+ * API A (extension, session-token authenticated) + the read-only slice of
+ * API B (governance) that Phase 1 needs. Verdicts are Phase 2.
+ *
+ * Design rules encoded here:
+ *  - the handle is asserted ONLY by the session token (05: snapshots carry
+ *    no handle field); the key is asserted ONLY by the seal;
+ *  - every write re-derives state from the journal (verify-on-read);
+ *  - CAS is against journal-derived slots, never a mutable cache;
+ *  - `vouch_spread` rides the requester's own responses only (05);
+ *  - governance renders are audit-logged (D019).
+ */
+
+export interface AppDeps {
+  cfg: Config;
+  db: DatabaseSync;
+  journal: Journal;
+  serviceKey: KeyPair;
+  sessions: Sessions;
+  limiter: RateLimiter;
+  serviceToken: Buffer;
+  now?: () => number;
+  log?: (msg: string) => void;
+}
+
+type Vars = { Variables: { session: SessionContext } };
+type Ctx = Context<Vars>;
+
+export function createApp(deps: AppDeps): Hono<Vars> {
+  const { cfg, db, journal, serviceKey, sessions, limiter } = deps;
+  const now = deps.now ?? (() => Math.floor(Date.now() / 1000));
+  const log = deps.log ?? ((m: string) => console.error(`[wotcher] ${m}`));
+  const app = new Hono<Vars>();
+
+  app.onError((err, c) => {
+    if (err instanceof ApiError) return c.json(err.toBody(), err.status as 400);
+    if (err instanceof VerifyError) {
+      const status = VERIFY_HTTP[err.code] ?? 400;
+      return c.json({ error: { version: ERROR_VERSION, code: err.code, message: err.message } }, status as 400);
+    }
+    if (err instanceof SessionError) {
+      return c.json({ error: { version: ERROR_VERSION, code: err.code, message: err.message } }, 401);
+    }
+    if (err instanceof SyntaxError) {
+      return c.json({ error: { version: ERROR_VERSION, code: 'parse', message: 'request body is not valid JSON' } }, 400);
+    }
+    log(`unhandled error: ${err.stack ?? err}`);
+    return c.json({ error: { version: ERROR_VERSION, code: 'internal', message: 'internal error' } }, 500);
+  });
+
+  const clientIp = (c: Ctx) =>
+    c.req.header('x-forwarded-for')?.split(',')[0]?.trim() || c.req.header('x-real-ip') || 'unknown';
+
+  const ipLimited = async (c: Ctx, next: () => Promise<void>) => {
+    const r = limiter.allow(`ip:${clientIp(c)}`, cfg.rate_limits.ip_requests_per_min, 60, now());
+    if (!r.allowed) throw new ApiError(429, 'rate-limited', 'too many requests', { retry_after: r.retryAfter });
+    await next();
+  };
+
+  /** Store canonical bytes so artifact_hash is transport-independent (05 rule 1). */
+  const canonicalText = (artifact: Artifact, sig: string): string => {
+    const text = canonicalize({ ...(artifact as object), sig });
+    if (text === undefined) throw new ApiError(400, 'schema', 'artifact did not canonicalize');
+    return text;
+  };
+
+  const freshCheckpoint = () =>
+    signCheckpoint(
+      { v: 1, typ: 'checkpoint', iss: serviceKey.keyId, size: journal.size, root: journal.currentRoot(), time: now() },
+      serviceKey
+    );
+
+  const bearer = (c: Ctx) => {
+    const h = c.req.header('authorization') ?? '';
+    return h.startsWith('Bearer ') ? h.slice(7) : '';
+  };
+
+  // ---------------- discovery (public) ----------------
+
+  app.get('/.well-known/wotcher', (c) =>
+    c.json({
+      v: 1,
+      api: ERROR_VERSION,
+      origin: cfg.site.origin,
+      service_key_id: serviceKey.keyId,
+      service_pubkey: Buffer.from(serviceKey.publicKey).toString('hex'),
+      policy_digest: getMeta(db, 'policy_digest') ?? null,
+      policy_epoch: Number(getMeta(db, 'policy_epoch') ?? '0'),
+      latest_checkpoint: journal.latestCheckpoint(),
+      time: now(),
+    })
+  );
+
+  // ---------------- session (grants carry their own authority) ----------------
+
+  app.post('/api/v1/session', ipLimited, async (c) => {
+    const body = (await c.req.json()) as { grant?: unknown; key?: unknown };
+    if (typeof body.grant !== 'string' || typeof body.key !== 'string') {
+      throw new ApiError(400, 'schema', 'expected {grant, key}');
+    }
+    return c.json(sessions.redeemGrant(body.grant, body.key));
+  });
+
+  app.post('/api/v1/session/rotate', ipLimited, async (c) => {
+    const body = (await c.req.json()) as { token?: unknown };
+    if (typeof body.token !== 'string') throw new ApiError(400, 'schema', 'expected {token}');
+    return c.json(sessions.rotate(body.token));
+  });
+
+  app.post('/api/v1/session/revoke', ipLimited, async (c) => {
+    const body = (await c.req.json()) as { token?: unknown };
+    if (typeof body.token === 'string') sessions.revoke(body.token);
+    return c.json({ ok: true });
+  });
+
+  // ---------------- API A (session-token authenticated) ----------------
+
+  const requireSession = async (c: Ctx, next: () => Promise<void>) => {
+    const token = bearer(c);
+    const session = token ? sessions.lookup(token) : null;
+    if (!session) throw new ApiError(401, 'unauthorized', 'valid session token required');
+    if (session.origin !== cfg.site.origin) {
+      throw new ApiError(401, 'unauthorized', 'session bound to a different origin');
+    }
+    c.set('session', session);
+    await next();
+  };
+
+  app.use('/api/v1/snapshot', requireSession, ipLimited);
+  app.use('/api/v1/messages', requireSession, ipLimited);
+
+  app.get('/api/v1/snapshot', (c) => {
+    const session = c.get('session');
+    const st = deriveState(db, cfg, now());
+    const voice = st.current.get(session.handle);
+    const body: Record<string, unknown> = {
+      slot: voice?.slot ?? 0,
+      pointer_key_id: voice?.signerKeyId ?? null,
+      snapshot: voice?.artifact ?? null, // canonical text; client re-verifies the seal (05 audit)
+      checkpoint: freshCheckpoint(),
+      vouch_spread: st.vouchSpread(session.handle),
+    };
+    if (c.req.query('history') === '1') {
+      body.history = db
+        .prepare(
+          "SELECT seq, slot, signer_key_id, artifact, ingested_at FROM journal WHERE kind = 'snapshot' AND handle = ? ORDER BY slot"
+        )
+        .all(session.handle);
+    }
+    return c.json(body);
+  });
+
+  app.put('/api/v1/snapshot', (c) => {
+    const session = c.get('session');
+    const handle = session.handle; // THE handle — never from the artifact body (05)
+    return (async () => {
+      const raw = await c.req.text();
+      if (Buffer.byteLength(raw, 'utf8') > LIMITS.artifactBytes) {
+        throw new ApiError(413, 'limits', `artifact exceeds ${LIMITS.artifactBytes} bytes`);
+      }
+      const st = deriveState(db, cfg, now());
+
+      const rl = limiter.allow(`snap:${handle}`, cfg.rate_limits.snapshot_writes_per_hour, 3600, now());
+      if (!rl.allowed) throw new ApiError(429, 'rate-limited', 'snapshot write rate limit', { retry_after: rl.retryAfter });
+
+      const { artifact, signer, sig } = verifyArtifact(raw, { now: now(), origin: cfg.site.origin });
+      if (artifact.type !== 'snapshot') throw new ApiError(400, 'schema', 'expected a snapshot artifact');
+      const snapshot = artifact as Snapshot;
+      if (st.revokedKeyIds.has(signer.kid)) {
+        throw new ApiError(403, 'revoked', 'signing key has a published revocation');
+      }
+
+      const currentSlot = st.current.get(handle)?.slot ?? 0;
+      const cas = casAdvance(currentSlot, snapshot.base_slot);
+      const spread = st.vouchSpread(handle);
+      if (!cas.ok) {
+        if (cas.reason === 'stale') {
+          // 05: 409 + current → client re-merges and retries
+          throw new ApiError(409, 'slot-stale', 'base_slot is behind the current slot', {
+            current_slot: cas.current,
+            current_snapshot: st.current.get(handle)?.artifact ?? null,
+            vouch_spread: spread,
+          });
+        }
+        throw new ApiError(400, 'slot-future', `base_slot ${snapshot.base_slot} is ahead of slot ${cas.current}`);
+      }
+
+      // accept: journal first (the truth), then cache columns for governance views
+      const appended = journal.append({
+        kind: 'snapshot',
+        handle,
+        slot: cas.slot,
+        signerKeyId: signer.kid,
+        artifactText: canonicalText(artifact, sig),
+      });
+      updatePointerCache(db, handle, signer.kid, now());
+      audit(db, signer.kid, 'snapshot.accept', {
+        handle: handleHash(db, handle),
+        slot: cas.slot,
+        seq: appended.seq,
+      });
+
+      return c.json({
+        slot: cas.slot,
+        seq: appended.seq,
+        inclusion_proof: appended.inclusion_proof,
+        checkpoint: appended.checkpoint,
+        vouch_spread: spread,
+      });
+    })();
+  });
+
+  app.post('/api/v1/messages', (c) => {
+    const session = c.get('session');
+    return (async () => {
+      const raw = await c.req.text();
+      if (Buffer.byteLength(raw, 'utf8') > LIMITS.artifactBytes) {
+        throw new ApiError(413, 'limits', `artifact exceeds ${LIMITS.artifactBytes} bytes`);
+      }
+      const st = deriveState(db, cfg, now());
+      const { artifact, signer, sig } = verifyArtifact(raw, { now: now(), origin: cfg.site.origin });
+      if (artifact.type !== 'message') throw new ApiError(400, 'schema', 'expected a message artifact');
+      if (st.revokedKeyIds.has(signer.kid)) throw new ApiError(403, 'revoked', 'signing key has a published revocation');
+
+      if (artifact.kind === 'report') {
+        const rl = limiter.allow(
+          `report:${session.handle}`,
+          cfg.governance.reports_per_window,
+          cfg.governance.report_rate_limit,
+          now()
+        );
+        if (!rl.allowed) throw new ApiError(429, 'rate-limited', 'report rate limit', { retry_after: rl.retryAfter });
+      }
+
+      const appended = journal.append({
+        kind: 'message',
+        handle: null,
+        slot: null,
+        signerKeyId: signer.kid,
+        artifactText: canonicalText(artifact, sig),
+      });
+      audit(db, signer.kid, artifact.kind === 'report' ? 'report.accept' : 'revocation.accept', {
+        seq: appended.seq,
+        ...(artifact.kind === 'revocation' ? { target: artifact.target } : {}),
+      });
+      return c.json({
+        seq: appended.seq,
+        inclusion_proof: appended.inclusion_proof,
+        checkpoint: appended.checkpoint,
+        vouch_spread: st.vouchSpread(session.handle),
+      });
+    })();
+  });
+
+  // ---------------- API B (read slice; service-token authenticated) ----------------
+
+  const requireServiceToken = async (c: Ctx, next: () => Promise<void>) => {
+    // presented as hex (HTTP headers carry text, not raw bytes)
+    const presented = Buffer.from(bearer(c), 'hex');
+    if (presented.length !== deps.serviceToken.length || !timingSafeEqual(presented, deps.serviceToken)) {
+      throw new ApiError(401, 'unauthorized', 'service token required');
+    }
+    await next();
+  };
+
+  app.get('/api/v1/governance/key-changes', requireServiceToken, (c) => {
+    const since = Number(c.req.query('since') ?? '0');
+    const st = deriveState(db, cfg, now());
+    const changes = st.keyChanges.filter((k) => k.at >= since);
+    audit(db, 'api-b', 'governance.render', { view: 'key-changes', count: changes.length }); // D019: every render logged
+    return c.json({ key_changes: changes, tamper_reports: st.tamper });
+  });
+
+  app.get('/api/v1/governance/reports', requireServiceToken, (c) => {
+    const st = deriveState(db, cfg, now());
+    audit(db, 'api-b', 'governance.render', { view: 'reports', count: st.reports.length });
+    return c.json({
+      reports: st.reports.map(({ row, report }) => ({
+        seq: row.seq,
+        reporter_key_id: row.signer_key_id,
+        sub: report.sub,
+        reason: report.reason,
+        links: report.links ?? [],
+        ingested_at: row.ingested_at,
+      })),
+    });
+  });
+
+  return app;
+}
+
+/** Update the pointer CACHE (journal remains truth); record key changes (D013). */
+export function updatePointerCache(db: DatabaseSync, handle: string, signerKeyId: string, at: number): void {
+  const prev = db.prepare('SELECT pointer_key_id FROM handles WHERE handle = ?').get(handle) as
+    | { pointer_key_id: string | null }
+    | undefined;
+  if (!prev) {
+    db.prepare(
+      'INSERT INTO handles (handle, first_seen_at, pointer_key_id, pointer_changed_at) VALUES (?,?,?,?)'
+    ).run(handle, at, signerKeyId, at);
+  } else if (prev.pointer_key_id !== signerKeyId) {
+    db.prepare(
+      'UPDATE handles SET prev_pointer_key_id = pointer_key_id, pointer_key_id = ?, pointer_changed_at = ? WHERE handle = ?'
+    ).run(signerKeyId, at, handle);
+  }
+}

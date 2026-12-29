@@ -3,3 +3,9 @@ dist/
 *.tsbuildinfo
 .env
 .env.*
+# runtime data must never be committed (08: keystores/DBs/backups are secrets)
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+wotcher-data/
+*.key

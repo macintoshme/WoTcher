@@ -1,5 +1,5 @@
 import type { Snapshot } from './schema.js';
-import { verifySnapshot } from './verify.js';
+import { verifySnapshot, type VerifyContext } from './verify.js';
 
 /**
  * Deterministic trust evaluation (04). "What the graph says" must be
@@ -208,7 +208,7 @@ export function evaluateGraph(input: { snapshots: CurrentSnapshot[] }, cfg: Eval
 export function deriveAndEvaluate(
   raws: { handle: string; raw: string }[],
   cfg: EvalConfig,
-  ctx: { now: number; origin?: string }
+  ctx: VerifyContext
 ): EvalResult {
   const snapshots: CurrentSnapshot[] = raws.map(({ handle, raw }) => {
     const { artifact, signer } = verifySnapshot(raw, ctx);

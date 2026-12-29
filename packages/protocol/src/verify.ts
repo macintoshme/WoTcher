@@ -16,11 +16,19 @@ export interface VerifyContext {
   now: number;
   /** if given, the artifact's `site` must equal it exactly (05 origin-binding) */
   origin?: string;
+  /**
+   * Accepted `published_at` window around `now` (05 rule 5). Defaults are
+   * the ingestion window; boot/audit re-verification of STORED history
+   * passes a huge `past` (old artifacts are valid, just old).
+   */
+  window?: { past: number; future: number };
 }
 
 export interface Verified<A extends Artifact = Artifact> {
   artifact: A;
   signer: JwsSignerInfo;
+  /** the detached JWS as transmitted — needed to re-store canonical bytes */
+  sig: string;
 }
 
 /** Accepted `published_at` window (05 rule 5). */
@@ -60,13 +68,12 @@ export function verifyArtifact<A extends Artifact = Artifact>(
   }
   const artifact = result.data as Artifact;
 
-  if (
-    artifact.published_at < ctx.now - TIME_PAST_SECONDS ||
-    artifact.published_at > ctx.now + TIME_FUTURE_SECONDS
-  ) {
+  const past = ctx.window?.past ?? TIME_PAST_SECONDS;
+  const future = ctx.window?.future ?? TIME_FUTURE_SECONDS;
+  if (artifact.published_at < ctx.now - past || artifact.published_at > ctx.now + future) {
     throw new VerifyError(
       'time-window',
-      `published_at ${artifact.published_at} outside [now-${TIME_PAST_SECONDS}, now+${TIME_FUTURE_SECONDS}] (now=${ctx.now})`
+      `published_at ${artifact.published_at} outside [now-${past}, now+${future}] (now=${ctx.now})`
     );
   }
   if (ctx.origin !== undefined && artifact.site !== ctx.origin) {
@@ -79,7 +86,7 @@ export function verifyArtifact<A extends Artifact = Artifact>(
   if (narrow && !narrow(artifact)) {
     throw new VerifyError('schema', 'artifact is not the expected type');
   }
-  return { artifact: artifact as A, signer };
+  return { artifact: artifact as A, signer, sig };
 }
 
 export const isSnapshot = (a: Artifact): a is Snapshot => a.type === 'snapshot';

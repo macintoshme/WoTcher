@@ -20,17 +20,19 @@ it passes.
 
 ## Phase 1 — WoTcher core
 
-- [ ] Immutable slot history + message log + Merkle tree + checkpoints
+- [x] Immutable slot history + message log + Merkle tree + checkpoints
       (05); SQLite.
-- [ ] Extension API A (07): GET/PUT snapshot (seal verify + `base_slot`
+- [x] Extension API A (07): GET/PUT snapshot (seal verify + `base_slot`
       CAS), messages, history; rate limits; session grant as the
       verified-login assertion; read-path key-change query for governance
       views (D013).
-- [ ] Config: Owner/Moderator fingerprints, policy, session params; policy
+- [x] Config: Owner/Moderator fingerprints, policy, session params; policy
       epoch on change.
-- [ ] CLI: keygen (service/owner), config apply, log export, audit.
+- [x] CLI: keygen (service/owner), config apply, log export, audit.
 - **Gate:** unforgeability suite T2 + fuzz (08/1,6). A script with a full DB
-  copy cannot mint a verdict.
+  copy cannot mint a verdict. ✅ `packages/server/test/tamper.test.ts`
+  (edit/re-hash/insert/delete/rollback/forged-checkpoint/secret-scan/
+  forged-session) + `test/fuzz.test.ts` — 32 tests green.
 
 ## Phase 2 — Middleware & verdicts
 

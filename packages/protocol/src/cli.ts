@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { readFileSync, writeFileSync } from 'node:fs';
-import { createHash, randomBytes } from 'node:crypto';
+import { createHash } from 'node:crypto';
 import { generateKey } from './keys.js';
 import { bytesToHex } from './bytes.js';
 import { signArtifact } from './build.js';
