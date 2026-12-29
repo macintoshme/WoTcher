@@ -155,14 +155,6 @@ export function evaluateGraph(input: { snapshots: CurrentSnapshot[] }, cfg: Eval
       continue;
     }
     const ownerVote = voteOf(ownerE, subjectE);
-    if (ownerVote === 'deny') {
-      overrides.set(subjectE, 'denied'); // Owner override is unilateral (04)
-      continue;
-    }
-    if (ownerVote === 'allow') {
-      overrides.set(subjectE, 'restored');
-      continue;
-    }
     let deny = 0;
     let allow = 0;
     for (const modE of modEs) {
@@ -170,6 +162,18 @@ export function evaluateGraph(input: { snapshots: CurrentSnapshot[] }, cfg: Eval
       const v = voteOf(modE, subjectE);
       if (v === 'deny') deny++;
       else if (v === 'allow') allow++;
+    }
+    if (ownerVote === 'deny') {
+      overrides.set(subjectE, 'denied'); // Owner override is unilateral (04)
+      continue;
+    }
+    if (ownerVote === 'allow') {
+      // Owner's allow is an OVERRIDE only when it stands against a deny
+      // (04: "unilateral override of any Moderator decision"). With mods
+      // silent it is just the Owner's vouch — a graph edge, not a
+      // governance event.
+      overrides.set(subjectE, deny > 0 ? 'restored' : 'none');
+      continue;
     }
     // 04 Governance, fail-closed reading: a deny stands until strictly more
     // allows than denies ("1-0 out; 1-1 STILL out, tie = no change; 2-1

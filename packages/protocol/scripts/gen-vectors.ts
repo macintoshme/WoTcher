@@ -397,6 +397,14 @@ evalVector('45-eval-pair-gate', 'directed spread gates (D022): a paused edge hol
     [H.carol]: { class: 'trusted', access: true },
   });
 
+evalVector('49-eval-owner-vouch-not-override', 'Owner vouch with mods silent is a graph edge, not a governance override (display stays none)',
+  [
+    { who: 'owner', handle: H.owner, entries: { [H.dave]: { level: 'trusted' } } },
+    { who: 'mod1', handle: H.mod1 }, // silent, not absent-by-config: still none
+  ],
+  cfg(),
+  { [H.dave]: { class: 'trusted', override: 'none', access: true } });
+
 /* -------- governance actions (D018/D022) -------- */
 
 {
