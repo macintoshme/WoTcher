@@ -7,6 +7,7 @@
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "demo": "node dist/demo.js",
+    "e2e-site": "node dist/e2e-site.js",
     "test": "vitest run"
   },
   "dependencies": {

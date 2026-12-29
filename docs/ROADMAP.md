@@ -65,6 +65,14 @@ it passes.
   adds+vouches B → B gets access at the site; A removes B → B locked out
   within one TTL; backup→second machine keeps identity and continues
   publishing from the current slot (05 CAS property).
+  - [x] Chrome: walked in CI — `WoTched/test/e2e` boots the real service
+        and demo app (`@wotcher/example-app` `e2e-site`) over real HTTPS
+        with a self-signed cert, loads the unpacked MV3 build, and drives
+        the full story through the popup UI, asserting the verdict and
+        slot continuations server-side.
+  - [ ] Firefox: needs an MV3 background shim (`background.scripts` vs
+        `service_worker`); `web-ext lint` runs advisory in CI. Manual
+        checklist on release day until automated.
 
 ## Phase 4 — Governance & trust health
 
