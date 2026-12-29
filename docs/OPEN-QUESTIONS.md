@@ -217,3 +217,35 @@ Umbrella candidates: Web of Trust (descriptive), Kinship, Kindred, Vouchweb.
   wrong/expired/spent code never blocks login (08: no silent penalties);
   misuse is audited, and only `email_verified` gets T9-style hard
   refusal. (04, 05, 07, packages/protocol, packages/server)
+
+- D022 (2026-12-29): **The journal IS the governance transcript** (settled
+  while building Phase 4). (a) Pauses, clears, and seasoning overrides are
+  signed `governance` message artifacts — `{kind: 'governance', op:
+  'pause'|'clear'|'seasoning', sub, until}` (`until` required except
+  `clear`) — journaled verbatim like every other record. There are no
+  mutable "paused until" columns: derived state re-plays the journal, so
+  the Phase-4 gate (transcript fully reconstructable from the log) holds
+  by construction, and an export replays into identical governance state.
+  (b) Governance acts enter ONLY via `POST /api/v1/governance/actions`
+  (API B, service token; signer must be the Owner or a configured
+  Moderator). API A `/api/v1/messages` rejects `kind: 'governance'`: a
+  member, even a Moderator's key used over the member door, cannot inject
+  a pause. (c) **A pause is not severance** (04's constitution + 08/7's
+  "surviving alts"): an active pause gates propagation issuer→X as a
+  directed pair for entities whose first-seen postdates the cutoff (the
+  firing anchor for auto-pauses, the act's `published_at` for manual
+  ones); edges that already existed keep class. Whole-handle gates remain
+  seasoning-only. The dormancy floor (rooted count ≥ 2 × threshold) is
+  measured with NO pair gates — gating may never move its own floor.
+  (d) Act semantics: latest act per subject wins in journal order;
+  `clear` retires manual pauses AND suppresses burst firing until the
+  sole-tree regrows (never touches seasoning — that has its own act, and
+  `seasoning until: 0` is the explicit now-exempt knob); a manual pause
+  displays above an auto-firing one; Owner-rooted sponsors are flagged
+  but never fire (launch posture); `cooldown: 'match'` ties pause expiry
+  to the seasoning delay so pauses self-heal as leaves age out of the
+  window. (e) Subjects see their own governance state on API A responses:
+  `override` and `sponsors` (COUNT of live sponsor-level edges into them,
+  never identities) — the client's never-silent constitution and the
+  wizard sole-sponsor warning (06) read these; D019's graph carve-out is
+  untouched. (04, 05, 07, 08, packages/server)

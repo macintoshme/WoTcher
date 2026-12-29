@@ -77,16 +77,18 @@ it passes.
 
 ## Phase 4 — Governance & trust health
 
-- [ ] Moderator votes as snapshot entries (latest wins, majority, tie = no
+- [x] Moderator votes as snapshot entries (latest wins, majority, tie = no
       change), Owner override; audit views (04).
-- [ ] Reports (signed, attributed, mod-visible, encrypted evidence blobs).
-- [ ] Notifications: takeover alarm, tamper alarm, override against you.
-- [ ] Sole-sponsor burst heuristic + admin trust map: flagged-sponsor
+- [x] Reports (signed, attributed, mod-visible). *Encrypted image-blob
+      storage deferred (backlog); reports carry sha256 evidence digests
+      and links (05's canonical form).*
+- [x] Notifications: takeover alarm, tamper alarm, override against you.
+- [x] Sole-sponsor burst heuristic + admin trust map: flagged-sponsor
       list, per-subject ancestry, audited site-wide map, pause/override
       actions (04/07, D018/D019); generalizes the D013 key-change flag.
-- [ ] Governance-entry affordances: mod governance-only entries +
+- [x] Governance-entry affordances: mod governance-only entries +
       contact-delete warning about the lost standing vote (06).
-- [ ] Wizard trust-health screens: the new-relationship note ("if you
+- [x] Wizard trust-health screens: the new-relationship note ("if you
       don't trust this person to provide trust to others, set them to
       PoorJudgement", D016) and **sole-sponsor warning** ("you have
       exactly one trust relationship here — if that one link goes, your

@@ -52,7 +52,7 @@ cookies, so a cross-origin request carries no ambient authority to ride.
 | Route | Method | Notes |
 |---|---|---|
 | `/.well-known/wotcher` | GET | discovery doc: origin, policy digest, service pubkey |
-| `/api/v1/snapshot` | GET | the session handle's current snapshot + slot + signed checkpoint; `?history=1` for past versions (client audit, 05) |
+| `/api/v1/snapshot` | GET | the session handle's current snapshot + slot + signed checkpoint + self-disclosures (`vouch_spread`, `override`, `sponsors` count — the subject's own state only, never others' graph; D022); `?history=1` for past versions (client audit, 05) |
 | `/api/v1/snapshot` | PUT | publish full dictionary; verify seal, format, size, `base_slot` CAS (stale → `409` + current); accept → new slot + inclusion proof |
 | `/api/v1/messages` | POST | signed report / revocation (05); rate-limited, visibility per 04 rules |
 | `/api/v1/session` | POST | grant → session token exchange, rotation (02). Grant minting is HMAC'd middleware→WoTcher and **is** the verified-login assertion — the only path by which a handle is ever asserted |
