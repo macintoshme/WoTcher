@@ -205,7 +205,7 @@ Umbrella candidates: Web of Trust (descriptive), Kinship, Kindred, Vouchweb.
   the server verifies the seal and Owner signer but cannot forge invites
   any more than it can forge snapshots. Only the Owner signs them (07's
   table says "Owner-signed"; widening to Moderators would be a config
-  knob, not added now). (b) While a `create` stands — un-revoked, before
+  knob, not added now — reconfirmed deliberately 2026-12-29: Owner-only). (b) While a `create` stands — un-revoked, before
   `exp` — it classes its `sub` **Trusted** exactly like an anchor
   (evaluator `invitedHandles`, same mechanism as D020a); governance deny
   still overrides it. (c) Redemption: the first session grant carrying
