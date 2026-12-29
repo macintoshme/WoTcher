@@ -8,7 +8,8 @@ import { createService } from './service.js';
 import { loadConfig, policyDigest, readSecret } from './config.js';
 import { loadOrCreateKey } from './keystore.js';
 import { encodeGrant, mintGrant } from './sessions.js';
-import { getMeta } from './db.js';
+import { deriveState } from './state.js';
+import { audit, getMeta, handleHash } from './db.js';
 import { journalRows } from './journal.js';
 
 /**
@@ -27,20 +28,31 @@ const USAGE = `wotcher <command> --config <file>
   invite      --config <file> --owner-key <file> --handle <email>
                   [--op create|revoke] [--ttl 7d] [--code <hex32>]
                                               sign an Owner invite (stdout canonical JSON)
+  governance  <pause|clear|seasoning> --config <file> --key <file> --sub <handle>
+                  [--until +7d|0]             sign a governance act (stdout canonical JSON;
+                                              publish via POST /api/v1/governance/actions).
+                                              pause/seasoning REQUIRE --until; clear forbids it.
+                                              seasoning --until 0 exempts the account now (D018)
+  feed        --config <file>                 governance transcript: acts, votes, overrides (JSON)
+  flags       --config <file>                 burst heuristic state: dormant? flagged sponsors (JSON)
+  ancestry    --config <file> --sub <handle>  who sponsors a subject, sole-tree below it (JSON)
+  map         --config <file>                 site-wide trust map, rendered view (JSON; audited, D019)
 `;
 
-function parseArgs(argv: string[]): { cmd?: string; flags: Map<string, string> } {
+function parseArgs(argv: string[]): { cmd?: string; positional: string[]; flags: Map<string, string> } {
   const flags = new Map<string, string>();
+  const positional: string[] = [];
   const cmd = argv[0];
   for (let i = 1; i < argv.length; i++) {
     const a = argv[i];
     if (a.startsWith('--')) flags.set(a.slice(2), argv[++i] ?? '');
+    else positional.push(a);
   }
-  return { cmd, flags };
+  return { cmd, positional, flags };
 }
 
 function main(argv: string[]): number | null {
-  const { cmd, flags } = parseArgs(argv);
+  const { cmd, positional, flags } = parseArgs(argv);
   const need = (name: string): string => {
     const v = flags.get(name);
     if (!v) {
@@ -118,6 +130,14 @@ function main(argv: string[]): number | null {
           .map((r) => r.artifact + '\n')
           .join('')
       );
+      // the audit trail too: an export should be able to replay the WHOLE
+      // governance record (accepts, renders, acts) by an outside witness
+      writeFileSync(
+        join(dir, 'audit.ndjson'),
+        (svc.db.prepare('SELECT at, actor, action, detail FROM audit ORDER BY seq').all() as unknown as object[])
+          .map((r) => JSON.stringify(r) + '\n')
+          .join('')
+      );
       writeFileSync(
         join(dir, 'meta.json'),
         JSON.stringify({ origin: svc.cfg.site.origin, service_key_id: svc.serviceKey.keyId, size: svc.journal.size }, null, 2)
@@ -186,6 +206,88 @@ function main(argv: string[]): number | null {
       );
       console.log(artifact);
       console.error(`# ${op} invite for ${handle} — code: ${code} (hand to the invitee for their login)`);
+      return 0;
+    }
+
+    case 'governance': {
+      const cfg = loadConfig(need('config'));
+      const op = (positional[0] ?? '') as 'pause' | 'clear' | 'seasoning';
+      if (op !== 'pause' && op !== 'clear' && op !== 'seasoning') {
+        console.error(`unknown governance op: "${op}" (pause|clear|seasoning)\n\n${USAGE}`);
+        return 2;
+      }
+      const govKey = loadOrCreateKey(need('key'));
+      if (govKey.keyId !== cfg.owner && !cfg.moderators.includes(govKey.keyId)) {
+        console.error(`key ${govKey.keyId} is neither the Owner nor a configured Moderator — refusing (07)`);
+        return 2;
+      }
+      const rawSub = need('sub');
+      const sub = rawSub.startsWith('wot1') ? rawSub : normalizeHandle(rawSub);
+      if (!sub) {
+        console.error('--sub does not normalize to a handle or wot1 key id');
+        return 2;
+      }
+      const now = Math.floor(Date.now() / 1000);
+      const untilFlag = flags.get('until');
+      let until: number | undefined;
+      if (op === 'clear') {
+        if (untilFlag !== undefined) {
+          console.error("clear retires a pause outright — --until is only for pause/seasoning");
+          return 2;
+        }
+      } else {
+        if (!untilFlag) {
+          console.error(`${op} requires --until (a pause without an end does not exist, D018)`);
+          return 2;
+        }
+        until = untilFlag.startsWith('+')
+          ? now + parseDuration(untilFlag.slice(1))
+          : Number(untilFlag);
+        if (!Number.isInteger(until) || until < 0) {
+          console.error('--until must be 0, an epoch, or +<duration> like +7d');
+          return 2;
+        }
+      }
+      const artifact = signArtifact(
+        {
+          v: 1,
+          type: 'message',
+          kind: 'governance',
+          site: cfg.site.origin,
+          published_at: now,
+          op,
+          sub,
+          ...(until === undefined ? {} : { until }),
+        },
+        govKey
+      );
+      console.log(artifact);
+      console.error(
+        `# ${op} for ${sub}${until === undefined ? '' : ` until ${until}`} — publish with:\n` +
+          `#   curl -s -X POST ${cfg.site.origin}/api/v1/governance/actions \\` +
+          `     -H "authorization: Bearer <service-token-hex>" -H 'content-type: application/json' --data-binary @-`
+      );
+      return 0;
+    }
+
+    case 'feed':
+    case 'flags':
+    case 'ancestry':
+    case 'map': {
+      const svc = createService(need('config'), { log: () => {} });
+      const st = deriveState(svc.db, svc.cfg, Math.floor(Date.now() / 1000));
+      let out: unknown;
+      if (cmd === 'feed') out = st.feedView();
+      else if (cmd === 'flags') out = st.flagsView();
+      else if (cmd === 'map') out = st.trustMapView();
+      else out = st.ancestryView(need('sub'));
+      // D019: every render of a graph view is audit-logged, local CLI included
+      audit(svc.db, 'admin', 'governance.render', {
+        view: cmd,
+        ...(cmd === 'ancestry' ? { hh: handleHash(svc.db, st.resolveEntity(flags.get('sub')!)) } : {}),
+      });
+      console.log(JSON.stringify(out, null, 2));
+      svc.close();
       return 0;
     }
 

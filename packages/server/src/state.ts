@@ -9,13 +9,22 @@ import {
   type CurrentSnapshot,
   type EvalResult,
   type GovernanceAction,
+  type Override,
   type Report,
   type Revocation,
   type Snapshot,
 } from '@wotcher/protocol';
+import { burstReport, type BurstReport } from './burst.js';
 import type { Config } from './config.js';
 import { audit, getMeta, handleHash, setMeta } from './db.js';
 import { journalRows, type JournalRow } from './journal.js';
+
+type EntryLevel = Snapshot['entries'][string]['level'];
+
+/** Levels that SPONSOR (04: a PoorJudgement/Untrusted edge sponsors nothing;
+ * snapshot entries can only carry these three levels — mod/Owner roots come
+ * from config, never from a vote). */
+const SPONSOR_LEVELS: ReadonlySet<EntryLevel> = new Set<EntryLevel>(['trusted']);
 
 /**
  * Canonical trust state, DERIVED from the journal on every read (05), with
@@ -65,11 +74,48 @@ export interface InviteRecord {
   signerKeyId: string;
 }
 
-interface HandlePolicy {
-  first_seen_at: number;
-  invite_exempt: boolean;
-  spread_paused_until: number | null;
-  spread_pause_reason: string | null;
+/** A governance act resolved to its subject entity, journal order (D022). */
+export interface GovActView {
+  seq: number;
+  ingested_at: number;
+  published_at: number;
+  actor_key_id: string;
+  actor_is_governor: boolean; // signer was Owner/Moderator AT INGEST (07)
+  op: GovernanceAction['op'];
+  sub: string; // resolved entity
+  until?: number;
+}
+
+/**
+ * Everything governance needs, derived once per read: the journal IS the
+ * transcript (D022) — manual acts, burst firings, suppression, and the
+ * graph facts they depend on are all recomputed from verified rows, never
+ * from mutable columns.
+ */
+export interface GovernanceDerived {
+  ownerEntity: string;
+  moderatorEntities: string[];
+  /** live (unrevoked) edges: issuer entity → target entity → level */
+  liveEdges: Map<string, Map<string, EntryLevel>>;
+  /** subjects EVER seen with ≥2 distinct sponsors — permanent exclusion
+   * from sole-sponsor counting (04: "ends sole-sponsorship permanently") */
+  everCoSponsored: Set<string>;
+  /** creation anchor per entity: first verified login or first accepted
+   * snapshot, whichever came FIRST (04 seasoning/burst anchor) */
+  firstSeen: Map<string, number>;
+  /** subjects with a graph class, measured WITHOUT burst pair gates —
+   * the dormancy floor input. Measured ungated on purpose: gating may
+   * never flip the floor that decided the gating (no oscillation). */
+  rootedCount: number;
+  dormant: boolean;
+  burst: BurstReport;
+  acts: GovActView[];
+  /** entity → seasoning end; whole-handle gate while `now < until` */
+  seasoningUntil: Map<string, number>;
+  /** entity → standing spread pause (manual act or burst firing).
+   * `cutoff`: propagation to entities first seen AFTER the cutoff is
+   * held; existing edges keep their class — a pause is not severance. */
+  pauses: Map<string, { until: number; cutoff: number; source: 'act' | 'burst' }>;
 }
 
 export class DerivedState {
@@ -81,7 +127,7 @@ export class DerivedState {
     readonly keyChanges: KeyChangeEvent[],
     readonly tamper: TamperReport[],
     readonly size: number,
-    private readonly policy: Map<string, HandlePolicy>,
+    private readonly policy: Map<string, { first_seen_at: number; invite_exempt: boolean }>,
     private readonly cfg: Config,
     readonly now: number,
     /** latest invite record per handle, from signature-verified journal rows */
@@ -89,7 +135,21 @@ export class DerivedState {
     /** codes present in the redemption ledger */
     readonly redeemedCodes: Set<string> = new Set(),
     /** signature-verified governance acts (pause/clear/seasoning), journal order */
-    readonly governance: { row: JournalRow; action: GovernanceAction }[] = []
+    readonly governance: { row: JournalRow; action: GovernanceAction }[] = [],
+    /** governance facts derived from the journal this state was read from (D022) */
+    readonly gov: GovernanceDerived = {
+      ownerEntity: cfg.owner,
+      moderatorEntities: [...cfg.moderators],
+      liveEdges: new Map(),
+      everCoSponsored: new Set(),
+      firstSeen: new Map(),
+      rootedCount: 0,
+      dormant: true,
+      burst: { dormant: true, rootedCount: 0, sponsors: [] },
+      acts: [],
+      seasoningUntil: new Map(),
+      pauses: new Map(),
+    }
   ) {}
 
   /** D021: handles whose Owner invite currently roots them as Trusted —
@@ -142,31 +202,57 @@ export class DerivedState {
     return { applied: true };
   }
 
+  /**
+   * The requester-visible spread state (05: `vouch_spread` rides only the
+   * subject's own responses). Pause first: it's the scarier news. A pause
+   * from an ACT ends at the act's `until`; a BURST pause ends at
+   * anchor+cooldown — both self-expiring, both mod-clearable (D018).
+   */
   vouchSpread(handle: string): VouchSpread {
-    const p = this.policy.get(handle);
-    if (!p) return { state: 'active' };
-    if (p.spread_paused_until !== null && p.spread_paused_until > this.now) {
-      return { state: 'paused', until: p.spread_paused_until, reason: 'moderation-review' };
-    }
-    const delay = this.cfg.policy.seasoning.delay;
-    if (delay > 0 && !(this.cfg.policy.seasoning.invite_exempt && p.invite_exempt)) {
-      const until = p.first_seen_at + delay;
-      if (this.now < until) return { state: 'seasoning', until, reason: 'new-member' };
-    }
+    const p = this.gov.pauses.get(handle);
+    if (p && p.until > this.now) return { state: 'paused', until: p.until, reason: 'moderation-review' };
+    const until = this.gov.seasoningUntil.get(handle);
+    if (until !== undefined && this.now < until) return { state: 'seasoning', until, reason: 'new-member' };
     return { state: 'active' };
   }
 
-  /** Handles whose vouch spread is currently gated (evaluator's conjunct, D018). */
+  /** Whole-handle spread gates = seasoning (a pause never whole-gates:
+   * existing edges keep class; only new targets hold — 08/7 "surviving alts"). */
   gatedHandles(): string[] {
     const out: string[] = [];
-    for (const handle of this.policy.keys()) {
-      const s = this.vouchSpread(handle);
-      if (s.state !== 'active') out.push(handle);
+    for (const [h, until] of this.gov.seasoningUntil) if (this.now < until) out.push(h);
+    return out;
+  }
+
+  /**
+   * Directed pause gates (D022): the sponsor's edges into every entity
+   * created after the pause cutoff hold. The evaluator stays clock-free —
+   * the service knows creation times, the evaluator just obeys pairs.
+   */
+  gatedPairs(): { issuer: string; subject: string }[] {
+    const out: { issuer: string; subject: string }[] = [];
+    for (const [issuer, p] of this.gov.pauses) {
+      if (p.until <= this.now) continue;
+      for (const [h, at] of this.gov.firstSeen) {
+        if (at > p.cutoff && h !== issuer) out.push({ issuer, subject: h });
+      }
     }
     return out;
   }
 
+  /** Current governance override on a subject (04 mod mechanic) — the loud
+   * half of "a false spread_ok/access is never silent" for API A. */
+  overrideOf(handle: string): Override {
+    return this.evaluate().subjects[handle]?.override ?? 'none';
+  }
+
   evaluate(): EvalResult {
+    return this.evaluateWith(this.gatedPairs());
+  }
+
+  /** Evaluate with an explicit pair-gate set — `[]` measures the graph as
+   * it stands with no burst gates (the dormancy floor; see deriveState). */
+  evaluateWith(pairs: { issuer: string; subject: string }[]): EvalResult {
     const snapshots: CurrentSnapshot[] = [];
     for (const voice of this.current.values()) {
       if (this.revokedKeyIds.has(voice.signerKeyId)) continue;
@@ -179,10 +265,134 @@ export class DerivedState {
         moderatorKeyIds: this.cfg.moderators,
         anchorKeyIds: this.cfg.policy.anchors,
         spreadGatedHandles: this.gatedHandles(),
+        spreadGatedPairs: pairs,
         invitedHandles: this.invitedHandles(),
         revokedKeyIds: [...this.revokedKeyIds],
       }
     );
+  }
+
+  /** Flags view (07-B): which sponsors look like alt farmers right now. */
+  flagsView() {
+    return {
+      dormant: this.gov.dormant,
+      rooted_count: this.gov.rootedCount,
+      config: { ...this.cfg.policy.burst, cooldown: this.burstCooldown() },
+      sponsors: this.gov.burst.sponsors.map((s) => ({ ...s })),
+    };
+  }
+
+  /** Chronological governance transcript: acts, standing votes, live
+   * overrides, key changes (07-B "case/vote feed"; D019 render is audited
+   * by the caller — this function is pure). */
+  feedView() {
+    const ev = this.evaluate();
+    const governors = [this.gov.ownerEntity, ...this.gov.moderatorEntities];
+    const boundKid = (entityName: string): string | null => this.current.get(entityName)?.signerKeyId ?? null;
+    const votes: Record<string, { allow: string[]; deny: string[] }> = {};
+    for (const modE of governors) {
+      const snap = this.current.get(modE);
+      if (!snap) continue;
+      for (const [node, entry] of Object.entries(snap.snapshot.entries)) {
+        const subject = this.gov.firstSeen.has(node) ? node : this.resolveEntity(node);
+        const bucket = (votes[subject] ??= { allow: [], deny: [] });
+        bucket[entry.level === 'untrusted' ? 'deny' : 'allow'].push(modE); // mirror voteOf (04)
+      }
+    }
+    const overrides = Object.entries(ev.subjects)
+      .filter(([, s]) => s.override !== 'none')
+      .map(([subject, s]) => ({ subject, override: s.override, votes: votes[subject] ?? { allow: [], deny: [] } }));
+    return {
+      acts: this.gov.acts,
+      votes,
+      overrides,
+      key_changes: this.keyChanges,
+      tamper: this.tamper,
+    };
+  }
+
+  /** Per-subject ancestry (D019): who sponsors X, sole or corroborated,
+   * and the sole-tree hanging below X — the trace a mod runs before acting. */
+  ancestryView(entityName: string) {
+    const subject = this.resolveEntity(entityName);
+    const ev = this.evaluate();
+    const sponsors = this.sponsorsOf(subject);
+    // BFS the sole-tree below the subject (same rule the burst walk uses):
+    // a child counts only while its ONE and ONLY sponsor is its parent.
+    const soleTree: string[] = [];
+    const seen = new Set<string>([subject]);
+    const queue: string[] = [subject];
+    while (queue.length > 0) {
+      const parent = queue.shift()!;
+      for (const { subject: child } of this.childrenOf(parent)) {
+        if (seen.has(child)) continue;
+        seen.add(child);
+        if (!this.sponsorsOf(child).every((s) => s === parent)) continue; // ≥2 → cut
+        if (this.gov.everCoSponsored.has(child)) continue; // permanently cut
+        soleTree.push(child);
+        queue.push(child);
+      }
+    }
+    const subj = ev.subjects[subject];
+    return {
+      subject,
+      class: subj?.class ?? null,
+      override: subj?.override ?? 'none',
+      access: subj?.access ?? false,
+      spread: this.vouchSpread(subject),
+      first_seen: this.gov.firstSeen.get(subject) ?? null,
+      sponsors,
+      sole: sponsors.length === 1 && !this.gov.everCoSponsored.has(subject),
+      ever_corroborated: this.gov.everCoSponsored.has(subject),
+      sole_tree: soleTree,
+      children: this.childrenOf(subject),
+      key_changes: this.keyChanges.filter((k) => k.handle === subject),
+    };
+  }
+
+  /** Live sponsor-level issuers INTO a subject (04 sponsorship definition). */
+  private sponsorsOf(entityName: string): string[] {
+    const out: string[] = [];
+    for (const [issuer, targets] of this.gov.liveEdges) {
+      const level = targets.get(entityName);
+      if (level !== undefined && SPONSOR_LEVELS.has(level)) out.push(issuer);
+    }
+    return out.sort();
+  }
+
+  /** Everything a subject stands behind, live (any level). */
+  private childrenOf(entityName: string): { subject: string; level: EntryLevel }[] {
+    return [...(this.gov.liveEdges.get(entityName)?.entries() ?? [])].map(([subject, level]) => ({ subject, level }));
+  }
+
+  /** Site-wide map (D019): rendered view over derived state, never a
+   * bulk export endpoint (the audit-logged render in api/cli is the only path). */
+  trustMapView() {
+    const ev = this.evaluate();
+    return {
+      subjects: Object.values(ev.subjects).map((s) => ({
+        subject: s.subject,
+        pointer: s.pointer,
+        class: s.class,
+        override: s.override,
+        spread: this.vouchSpread(s.subject).state,
+        first_seen: this.gov.firstSeen.get(s.subject) ?? null,
+      })),
+      edges: [...this.gov.liveEdges.entries()].flatMap(([issuer, targets]) =>
+        [...targets.entries()].map(([subject, level]) => ({ issuer, subject, level }))
+      ),
+    };
+  }
+
+  /** Resolve a key id or handle spelling to its entity (D020c). */
+  resolveEntity(node: string): string {
+    for (const [h, voice] of this.current) if (voice.signerKeyId === node) return h;
+    return node;
+  }
+
+  private burstCooldown(): number {
+    const c = this.cfg.policy.burst.cooldown;
+    return c === 'match' ? this.cfg.policy.seasoning.delay : c;
   }
 }
 
@@ -205,6 +415,14 @@ export function deriveState(db: DatabaseSync, cfg: Config, now: number): Derived
   const governance: { row: JournalRow; action: GovernanceAction }[] = [];
   const keyChanges: KeyChangeEvent[] = [];
   const tamper: TamperReport[] = [];
+
+  // Governance inputs ride EVERY verified snapshot row (not just the current
+  // voice): 04 defines sole-sponsorship over history — "a second sponsor edge
+  // ever seen ... ends sole-sponsorship permanently". Pre-current bookkeeping
+  // runs before the superseded-slot skip below.
+  const kidToHandleAll = new Map<string, string>();
+  const histVotes: { issuer: string; node: string; level: EntryLevel }[] = [];
+  const snapshotFirstSeen = new Map<string, number>();
 
   const ctx = { now, origin: cfg.site.origin, window: HISTORY_WINDOW };
   for (const row of rows) {
@@ -236,6 +454,13 @@ export function deriveState(db: DatabaseSync, cfg: Config, now: number): Derived
       if (!Number.isInteger(row.slot) || row.slot! < 1) {
         tamper.push({ seq: row.seq, reason: 'snapshot row with bad slot' });
         continue;
+      }
+      // governance bookkeeping over ALL versions (see note above)
+      kidToHandleAll.set(signer.kid, row.handle);
+      const firstAt = snapshotFirstSeen.get(row.handle);
+      snapshotFirstSeen.set(row.handle, firstAt === undefined ? row.ingested_at : Math.min(firstAt, row.ingested_at));
+      for (const [node, entry] of Object.entries(artifact.entries)) {
+        histVotes.push({ issuer: row.handle, node, level: entry.level });
       }
       const prev = current.get(row.handle);
       if (prev) {
@@ -282,23 +507,12 @@ export function deriveState(db: DatabaseSync, cfg: Config, now: number): Derived
     }
   }
 
-  const policy = new Map<string, HandlePolicy>();
+  const policy = new Map<string, { first_seen_at: number; invite_exempt: boolean }>();
   const handleRows = db
-    .prepare('SELECT handle, first_seen_at, invite_exempt, spread_paused_until, spread_pause_reason FROM handles')
-    .all() as unknown as {
-    handle: string;
-    first_seen_at: number;
-    invite_exempt: number;
-    spread_paused_until: number | null;
-    spread_pause_reason: string | null;
-  }[];
+    .prepare('SELECT handle, first_seen_at, invite_exempt FROM handles')
+    .all() as unknown as { handle: string; first_seen_at: number; invite_exempt: number }[];
   for (const h of handleRows) {
-    policy.set(h.handle, {
-      first_seen_at: h.first_seen_at,
-      invite_exempt: h.invite_exempt === 1,
-      spread_paused_until: h.spread_paused_until,
-      spread_pause_reason: h.spread_pause_reason,
-    });
+    policy.set(h.handle, { first_seen_at: h.first_seen_at, invite_exempt: h.invite_exempt === 1 });
   }
 
   // redemption ledger (D021): which invite codes have been spent
@@ -308,7 +522,97 @@ export function deriveState(db: DatabaseSync, cfg: Config, now: number): Derived
     )
   );
 
-  return new DerivedState(
+  // ---------------- governance derivation (D022: the journal IS the transcript) ----------------
+
+  const ent = (node: string): string => kidToHandleAll.get(node) ?? node;
+
+  // Creation anchor: first verified login OR first accepted snapshot,
+  // whichever came FIRST (04 §seasoning/burst anchor).
+  const firstSeen = new Map<string, number>(snapshotFirstSeen);
+  for (const [h, p] of policy) {
+    const at = firstSeen.get(h);
+    firstSeen.set(h, at === undefined ? p.first_seen_at : Math.min(at, p.first_seen_at));
+  }
+
+  // Corroboration over history: a subject EVER vouched by ≥2 distinct
+  // sponsors is permanently out of sole-sponsor counting (04).
+  const everCoSponsored = new Set<string>();
+  {
+    const sponsorSets = new Map<string, Set<string>>();
+    for (const v of histVotes) {
+      if (!SPONSOR_LEVELS.has(v.level)) continue;
+      const t = ent(v.node);
+      const set = sponsorSets.get(t) ?? new Set<string>();
+      set.add(v.issuer);
+      sponsorSets.set(t, set);
+    }
+    for (const [t, set] of sponsorSets) if (set.size >= 2) everCoSponsored.add(t);
+  }
+
+  // Live edges: current voices only, revoked signers stop counting on sight
+  const liveEdges = new Map<string, Map<string, EntryLevel>>();
+  for (const voice of current.values()) {
+    if (revokedKeyIds.has(voice.signerKeyId)) continue;
+    const targets = new Map<string, EntryLevel>();
+    for (const [node, entry] of Object.entries(voice.snapshot.entries)) targets.set(ent(node), entry.level);
+    liveEdges.set(voice.handle, targets);
+  }
+
+  const ownerEntity = ent(cfg.owner);
+  const moderatorEntities = [...new Set([cfg.owner, ...cfg.moderators].map(ent))];
+  const isGovernor = (kid: string): boolean => kid === cfg.owner || cfg.moderators.includes(kid);
+
+  // Seasoning default first; then acts overwrite in journal order —
+  // "every default is a knob", the newest signed act wins (D018/D022).
+  const seasoningUntil = new Map<string, number>();
+  const delay = cfg.policy.seasoning.delay;
+  for (const [h, p] of policy) {
+    if (delay > 0 && !(cfg.policy.seasoning.invite_exempt && p.invite_exempt)) {
+      seasoningUntil.set(h, p.first_seen_at + delay);
+    }
+  }
+  const acts: GovActView[] = [];
+  const manualPause = new Map<string, { until: number; cutoff: number; source: 'act' }>();
+  const clearedAt = new Map<string, number>();
+  for (const { row, action } of governance) {
+    const sub = ent(action.sub);
+    acts.push({
+      seq: row.seq,
+      ingested_at: row.ingested_at,
+      published_at: action.published_at,
+      actor_key_id: row.signer_key_id,
+      actor_is_governor: isGovernor(row.signer_key_id),
+      op: action.op,
+      sub,
+      until: action.until,
+    });
+    // A `clear` retires pauses and suppresses burst (never seasoning — that
+    // has its own explicit until:0 override, so one act can't over-reach).
+    if (action.op === 'clear') {
+      manualPause.delete(sub);
+      clearedAt.set(sub, Math.max(clearedAt.get(sub) ?? 0, action.published_at));
+    } else if (action.op === 'pause') {
+      manualPause.set(sub, { until: action.until!, cutoff: action.published_at, source: 'act' });
+    } else {
+      if (action.until === 0) seasoningUntil.delete(sub);
+      else seasoningUntil.set(sub, action.until!);
+    }
+  }
+
+  const gov: GovernanceDerived = {
+    ownerEntity,
+    moderatorEntities,
+    liveEdges,
+    everCoSponsored,
+    firstSeen,
+    rootedCount: 0,
+    dormant: true,
+    burst: { dormant: true, rootedCount: 0, sponsors: [] },
+    acts,
+    seasoningUntil,
+    pauses: new Map([...manualPause].filter(([, p]) => p.until > now)),
+  };
+  const st = new DerivedState(
     current,
     revokedKeyIds,
     reports,
@@ -321,8 +625,42 @@ export function deriveState(db: DatabaseSync, cfg: Config, now: number): Derived
     now,
     invites,
     redeemedCodes,
-    governance
+    governance,
+    gov
   );
+
+  // Dormancy floor = subjects holding a class WITHOUT burst gates. Measured
+  // ungated on purpose: the gates must never move the floor that decides
+  // them (a paused site could otherwise fall dormant and un-pause itself).
+  gov.rootedCount = Object.values(st.evaluateWith([]).subjects).filter((s) => s.class !== null).length;
+  const sponsorEdges = new Map<string, Set<string>>();
+  for (const [issuer, targets] of liveEdges) {
+    const sponsored = new Set<string>();
+    for (const [t, level] of targets) if (SPONSOR_LEVELS.has(level)) sponsored.add(t);
+    if (sponsored.size > 0) sponsorEdges.set(issuer, sponsored);
+  }
+  gov.burst = burstReport({
+    edges: sponsorEdges,
+    everCoSponsored,
+    firstSeen,
+    rootedCount: gov.rootedCount,
+    owner: ownerEntity,
+    now,
+    cfg: {
+      threshold: cfg.policy.burst.threshold,
+      window: cfg.policy.burst.window,
+      cooldown: cfg.policy.burst.cooldown === 'match' ? delay : cfg.policy.burst.cooldown,
+      autoPause: cfg.policy.burst.auto_pause,
+    },
+    clearedAt,
+  });
+  gov.dormant = gov.burst.dormant;
+  for (const s of gov.burst.sponsors) {
+    // A manual pause is the operator's explicit word: it wins over the
+    // auto-fire (whose until is then simply not shown; the flag still lists it).
+    if (s.fired && !gov.pauses.has(s.sponsor)) gov.pauses.set(s.sponsor, { until: s.until!, cutoff: s.anchor!, source: 'burst' });
+  }
+  return st;
 }
 
 /** policy epoch: bumped whenever the policy digest changes (05/07) */

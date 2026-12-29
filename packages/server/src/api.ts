@@ -190,6 +190,9 @@ export function createApp(deps: AppDeps): Hono<Vars> {
       snapshot: voice?.artifact ?? null, // canonical text; client re-verifies the seal (05 audit)
       checkpoint: freshCheckpoint(),
       vouch_spread: st.vouchSpread(session.handle),
+      // never-silent constitution: if a governance override stands against
+      // THIS subject, the client must be able to say so (04/D010 lineage)
+      override: st.overrideOf(session.handle),
     };
     if (c.req.query('history') === '1') {
       body.history = db
@@ -257,6 +260,7 @@ export function createApp(deps: AppDeps): Hono<Vars> {
         inclusion_proof: appended.inclusion_proof,
         checkpoint: appended.checkpoint,
         vouch_spread: spread,
+        override: st.overrideOf(handle),
       });
     })();
   });
@@ -310,6 +314,7 @@ export function createApp(deps: AppDeps): Hono<Vars> {
         inclusion_proof: appended.inclusion_proof,
         checkpoint: appended.checkpoint,
         vouch_spread: st.vouchSpread(session.handle),
+        override: st.overrideOf(session.handle),
       });
     })();
   });
@@ -343,10 +348,87 @@ export function createApp(deps: AppDeps): Hono<Vars> {
         sub: report.sub,
         reason: report.reason,
         links: report.links ?? [],
+        evidence: report.evidence ?? [],
         ingested_at: row.ingested_at,
       })),
     });
   });
+
+  // ---------------- governance views (07-B, D019: rendered, never exported;
+  // every render audit-logged — a stolen mod token is caught by the trail) ----------------
+
+  app.get('/api/v1/governance/feed', requireServiceToken, (c) => {
+    const st = deriveState(db, cfg, now());
+    const feed = st.feedView();
+    audit(db, 'api-b', 'governance.render', { view: 'feed', acts: feed.acts.length, overrides: feed.overrides.length });
+    return c.json(feed);
+  });
+
+  app.get('/api/v1/governance/flags', requireServiceToken, (c) => {
+    const st = deriveState(db, cfg, now());
+    const flags = st.flagsView();
+    audit(db, 'api-b', 'governance.render', { view: 'flags', flagged: flags.sponsors.length, dormant: flags.dormant });
+    return c.json(flags);
+  });
+
+  app.get('/api/v1/governance/ancestry', requireServiceToken, (c) => {
+    const sub = c.req.query('sub');
+    if (!sub) throw new ApiError(400, 'schema', 'sub required (handle or key id)');
+    const st = deriveState(db, cfg, now());
+    const view = st.ancestryView(sub);
+    audit(db, 'api-b', 'governance.render', { view: 'ancestry', hh: handleHash(db, view.subject), tree: view.sole_tree.length });
+    return c.json(view);
+  });
+
+  app.get('/api/v1/governance/map', requireServiceToken, (c) => {
+    const st = deriveState(db, cfg, now());
+    const map = st.trustMapView();
+    audit(db, 'api-b', 'governance.render', { view: 'map', subjects: map.subjects.length, edges: map.edges.length });
+    return c.json(map);
+  });
+
+  /**
+   * POST /api/v1/governance/actions — a signed governance ACT (pause/clear/
+   * seasoning) by the Owner or a Moderator. The service verifies the seal,
+   * enforces the signer is a configured governor, and journals it verbatim:
+   * the act itself is the transcript entry (D022), and derivation re-checks
+   * governorship so a rotated config makes stale acts inert.
+   */
+  app.post('/api/v1/governance/actions', requireServiceToken, (c) =>
+    (async () => {
+      const raw = await c.req.text();
+      if (Buffer.byteLength(raw, 'utf8') > LIMITS.artifactBytes) {
+        throw new ApiError(413, 'limits', `artifact exceeds ${LIMITS.artifactBytes} bytes`);
+      }
+      const { artifact, signer, sig } = verifyArtifact(raw, { now: now(), origin: cfg.site.origin });
+      if (artifact.type !== 'message' || artifact.kind !== 'governance') {
+        throw new ApiError(400, 'schema', 'expected a governance message artifact');
+      }
+      if (signer.kid !== cfg.owner && !cfg.moderators.includes(signer.kid)) {
+        throw new ApiError(403, 'not-moderator', 'governance acts require the Owner or a configured Moderator key');
+      }
+      const st = deriveState(db, cfg, now());
+      if (st.revokedKeyIds.has(signer.kid)) throw new ApiError(403, 'revoked', 'signing key has a published revocation');
+      const appended = journal.append({
+        kind: 'message',
+        handle: null,
+        slot: null,
+        signerKeyId: signer.kid,
+        artifactText: canonicalText(artifact, sig),
+      });
+      audit(db, signer.kid, 'governance.accept', { seq: appended.seq, op: artifact.op, hh: handleHash(db, artifact.sub) });
+      const after = deriveState(db, cfg, now());
+      const subject = after.resolveEntity(artifact.sub);
+      return c.json({
+        seq: appended.seq,
+        op: artifact.op,
+        sub: subject,
+        effect: { spread: after.vouchSpread(subject), override: after.overrideOf(subject) },
+        inclusion_proof: appended.inclusion_proof,
+        checkpoint: appended.checkpoint,
+      });
+    })()
+  );
 
   // ---------------- invites (API B: publish Owner-signed records, 07) ----------------
 

@@ -37,9 +37,9 @@ CREATE TABLE IF NOT EXISTS handles (
   pointer_key_id      TEXT,                        -- latest signer; NULL until first publish (cache; journal is truth)
   prev_pointer_key_id TEXT,                        -- D013 key-change history
   pointer_changed_at  INTEGER,
-  invite_exempt       INTEGER NOT NULL DEFAULT 0,  -- Owner/Mod invite skips seasoning (D018)
-  spread_paused_until INTEGER,                     -- governance pause (D018; Phase 4 writes)
-  spread_pause_reason TEXT
+  invite_exempt       INTEGER NOT NULL DEFAULT 0   -- Owner/Mod invite skips seasoning (D018)
+  -- (no pause columns: vouch-spread pauses are signed governance acts in
+  -- the journal — the transcript, never mutable columns; D022)
 );
 
 CREATE TABLE IF NOT EXISTS checkpoints (

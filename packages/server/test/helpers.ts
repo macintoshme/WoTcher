@@ -90,7 +90,11 @@ witnesses: []
 `;
 }
 
-export async function harness(opts?: { now?: () => number }): Promise<Harness> {
+export async function harness(opts?: {
+  now?: () => number;
+  /** rewrite the generated YAML before boot (e.g. tune policy.burst) */
+  config?: (text: string) => string;
+}): Promise<Harness> {
   const dir = mkdtempSync(join(tmpdir(), 'wotcher-test-'));
   const clock = opts?.now ?? (() => Math.floor(Date.now() / 1000));
   const keys = {
@@ -105,7 +109,9 @@ export async function harness(opts?: { now?: () => number }): Promise<Harness> {
   writeSecret(dir, 'grant.key', new Uint8Array(32).fill(7));
   writeSecret(dir, 'service_token.key', new Uint8Array(32).fill(9));
   const cfgPath = join(dir, 'wotcher.yaml');
-  writeFileSync(cfgPath, configText(dir, keys.owner.keyId, [keys.mod1.keyId]));
+  const cfgText = opts?.config?.(configText(dir, keys.owner.keyId, [keys.mod1.keyId])) ??
+    configText(dir, keys.owner.keyId, [keys.mod1.keyId]);
+  writeFileSync(cfgPath, cfgText);
 
   const svc = createService(cfgPath, { log: () => {}, now: clock });
   const now = Math.floor(Date.now() / 1000);
