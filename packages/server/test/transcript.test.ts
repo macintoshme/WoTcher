@@ -62,6 +62,9 @@ describe('governance transcript reconstruction (Phase 4 gate)', () => {
     }, 1);
     expect((await h.req('PUT', '/api/v1/snapshot', { body: snap, token: tokens.owner })).status).toBe(200);
     expect((await h.req('GET', '/api/v1/snapshot', { token: tokens.dave })).json.override).toBe('restored');
+    // trust-health disclosure (06): dave stands on TWO live links here; alice on one
+    expect((await h.req('GET', '/api/v1/snapshot', { token: tokens.dave })).json.sponsors).toBe(2);
+    expect((await h.req('GET', '/api/v1/snapshot', { token: tokens.alice })).json.sponsors).toBe(1);
 
     // 2b. Owner withdraws the entry → the mod deny stands again (1-0)…
     t += 60;
@@ -108,6 +111,15 @@ describe('governance transcript reconstruction (Phase 4 gate)', () => {
     });
     expect(clear.status).toBe(200);
     expect(clear.json.effect.spread.state).toBe('active');
+
+    // re-POST of the identical pause is idempotent (the act IS the record)
+    const dupe = await h.req('POST', '/api/v1/governance/actions', {
+      body: await act(h.keys.mod1, 'pause', H.carol, t + 3600),
+      token: '09'.repeat(32),
+    });
+    expect(dupe.status).toBe(200);
+    expect(dupe.json.replay).toBe(true);
+    expect(dupe.json.seq).toBe(pause.json.seq);
 
     // 5. a report lands too (evidence digests included, 06 #9)
     const report = signArtifact(

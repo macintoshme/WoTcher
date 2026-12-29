@@ -3,7 +3,6 @@ import {
   evaluateGraph,
   isSnapshot,
   isMessage,
-  isGovernance,
   verifyArtifact,
   VerifyError,
   type CurrentSnapshot,
@@ -84,6 +83,7 @@ export interface GovActView {
   op: GovernanceAction['op'];
   sub: string; // resolved entity
   until?: number;
+  digest: string; // sha256 hex of the journal's artifact text (replay check)
 }
 
 /**
@@ -288,7 +288,6 @@ export class DerivedState {
   feedView() {
     const ev = this.evaluate();
     const governors = [this.gov.ownerEntity, ...this.gov.moderatorEntities];
-    const boundKid = (entityName: string): string | null => this.current.get(entityName)?.signerKeyId ?? null;
     const votes: Record<string, { allow: string[]; deny: string[] }> = {};
     for (const modE of governors) {
       const snap = this.current.get(modE);
@@ -348,6 +347,12 @@ export class DerivedState {
       children: this.childrenOf(subject),
       key_changes: this.keyChanges.filter((k) => k.handle === subject),
     };
+  }
+
+  /** How many live trust links support a subject's access (06 sole-sponsor
+   * warning: the SUBJECT sees only the COUNT — never who vouched). */
+  sponsorCount(entityName: string): number {
+    return this.sponsorsOf(entityName).length;
   }
 
   /** Live sponsor-level issuers INTO a subject (04 sponsorship definition). */
@@ -585,6 +590,7 @@ export function deriveState(db: DatabaseSync, cfg: Config, now: number): Derived
       op: action.op,
       sub,
       until: action.until,
+      digest: row.artifact_hash,
     });
     // A `clear` retires pauses and suppresses burst (never seasoning — that
     // has its own explicit until:0 override, so one act can't over-reach).

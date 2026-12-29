@@ -1,6 +1,6 @@
 import { Hono, type Context } from 'hono';
 import { cors } from 'hono/cors';
-import { timingSafeEqual } from 'node:crypto';
+import { createHash, timingSafeEqual } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import {
   canonicalize,
@@ -193,6 +193,9 @@ export function createApp(deps: AppDeps): Hono<Vars> {
       // never-silent constitution: if a governance override stands against
       // THIS subject, the client must be able to say so (04/D010 lineage)
       override: st.overrideOf(session.handle),
+      // trust-health (06): how many live trust links support YOUR access —
+      // count only, never identities; drives the client's sole-sponsor warning
+      sponsors: st.sponsorCount(session.handle),
     };
     if (c.req.query('history') === '1') {
       body.history = db
@@ -261,6 +264,7 @@ export function createApp(deps: AppDeps): Hono<Vars> {
         checkpoint: appended.checkpoint,
         vouch_spread: spread,
         override: st.overrideOf(handle),
+        sponsors: st.sponsorCount(handle),
       });
     })();
   });
@@ -315,6 +319,7 @@ export function createApp(deps: AppDeps): Hono<Vars> {
         checkpoint: appended.checkpoint,
         vouch_spread: st.vouchSpread(session.handle),
         override: st.overrideOf(session.handle),
+        sponsors: st.sponsorCount(session.handle),
       });
     })();
   });
@@ -392,7 +397,8 @@ export function createApp(deps: AppDeps): Hono<Vars> {
    * seasoning) by the Owner or a Moderator. The service verifies the seal,
    * enforces the signer is a configured governor, and journals it verbatim:
    * the act itself is the transcript entry (D022), and derivation re-checks
-   * governorship so a rotated config makes stale acts inert.
+   * governorship so a rotated config makes stale acts inert. Re-POSTing the
+   * same bytes is idempotent: same seq back, `replay: true`, no new row.
    */
   app.post('/api/v1/governance/actions', requireServiceToken, (c) =>
     (async () => {
@@ -409,12 +415,29 @@ export function createApp(deps: AppDeps): Hono<Vars> {
       }
       const st = deriveState(db, cfg, now());
       if (st.revokedKeyIds.has(signer.kid)) throw new ApiError(403, 'revoked', 'signing key has a published revocation');
+      const canonical = canonicalText(artifact, sig);
+      // Identical bytes already in the transcript: the act is the record, so
+      // a re-POST says nothing new. Answer idempotently (same seq, current
+      // effect) instead of appending — the journal stays the clean transcript.
+      const digest = createHash('sha256').update(canonical, 'utf8').digest('hex');
+      const dupe = st.gov.acts.find((a) => a.digest === digest);
+      if (dupe) {
+        const subject = st.resolveEntity(artifact.sub);
+        return c.json({
+          seq: dupe.seq,
+          op: artifact.op,
+          sub: subject,
+          effect: { spread: st.vouchSpread(subject), override: st.overrideOf(subject) },
+          replay: true,
+          checkpoint: journal.latestCheckpoint(),
+        });
+      }
       const appended = journal.append({
         kind: 'message',
         handle: null,
         slot: null,
         signerKeyId: signer.kid,
-        artifactText: canonicalText(artifact, sig),
+        artifactText: canonical,
       });
       audit(db, signer.kid, 'governance.accept', { seq: appended.seq, op: artifact.op, hh: handleHash(db, artifact.sub) });
       const after = deriveState(db, cfg, now());

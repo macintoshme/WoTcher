@@ -264,8 +264,8 @@ function main(argv: string[]): number | null {
       console.log(artifact);
       console.error(
         `# ${op} for ${sub}${until === undefined ? '' : ` until ${until}`} — publish with:\n` +
-          `#   curl -s -X POST ${cfg.site.origin}/api/v1/governance/actions \\` +
-          `     -H "authorization: Bearer <service-token-hex>" -H 'content-type: application/json' --data-binary @-`
+          `#   curl -s -X POST ${cfg.site.origin}/api/v1/governance/actions \\\n` +
+          `#     -H "authorization: Bearer <service-token-hex>" -H 'content-type: application/json' --data-binary @-`
       );
       return 0;
     }
