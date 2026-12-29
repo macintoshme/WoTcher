@@ -1,0 +1,35 @@
+{
+  "description": "Owner vote dominates mod majority (unilateral override, 04) (TEST ONLY)",
+  "kind": "eval",
+  "now": 1735372800,
+  "origin": "https://wot.example.net",
+  "config": {
+    "owner": "wot10gzpvkr5my4kue4r26navtwyjqhlr4ul6pych5ypfh9vp9c0fzxqwpvdaz",
+    "moderators": [
+      "wot1y3yz748mgj6t6sqhzjwz8yvcs6gfsztrlwce6708fj9kf0napc3qtwmedr",
+      "wot13afr7xw59clwrmcuuwsgmzc2pegvn29psc9yl8syjctr7unm33lsrdquel"
+    ]
+  },
+  "snapshots": [
+    {
+      "handle": "owner@example.net",
+      "raw": "{\"base_slot\":0,\"entries\":{\"dave@example.com\":{\"level\":\"trusted\"}},\"published_at\":1735372800,\"sig\":\"eyJhbGciOiJFZDI1NTE5IiwiYjY0IjpmYWxzZSwia2lkIjoid290MTBnenB2a3I1bXk0a3VlNHIyNm5hdnR3eWpxaGxyNHVsNnB5Y2g1eXBmaDl2cDljMGZ6eHF3cHZkYXoifQ..mSITxxHW5qUPtHh5tk0_hpogd7G-CUyGDF9nsEDEG9FyaRWlDptYsouQhea4Kk9YGrr5apSRWBMbel2yStwxAA\",\"site\":\"https://wot.example.net\",\"type\":\"snapshot\",\"v\":1}"
+    },
+    {
+      "handle": "mod1@example.net",
+      "raw": "{\"base_slot\":0,\"entries\":{\"dave@example.com\":{\"level\":\"untrusted\"}},\"published_at\":1735372800,\"sig\":\"eyJhbGciOiJFZDI1NTE5IiwiYjY0IjpmYWxzZSwia2lkIjoid290MXkzeXo3NDhtZ2o2dDZzcWh6and6OHl2Y3M2Z2ZzenRybHdjZTY3MDhmajlrZjBuYXBjM3F0d21lZHIifQ..Srsl8c-PT6jVwqNZ5th7kKvHi-Uc5rjwkbvMgWbheDuJyFDE2st6PqxJqyn8cqtv68LkkJtGh7ilbEBYhme2Bw\",\"site\":\"https://wot.example.net\",\"type\":\"snapshot\",\"v\":1}"
+    },
+    {
+      "handle": "mod2@example.net",
+      "raw": "{\"base_slot\":0,\"entries\":{\"dave@example.com\":{\"level\":\"untrusted\"}},\"published_at\":1735372800,\"sig\":\"eyJhbGciOiJFZDI1NTE5IiwiYjY0IjpmYWxzZSwia2lkIjoid290MTNhZnI3eHc1OWNsd3JtY3V1d3NnbXpjMnBlZ3ZuMjlwc2M5eWw4c3lqY3RyN3VubTMzbHNyZHF1ZWwifQ..ZLHn0MqlbBoVIETwV9DtnjVrB8oJOMTufvbHYcdBB4hjYQcgrCyqVUcRtvbk8Z1XSPab6JLnM2H3_EjiadRICg\",\"site\":\"https://wot.example.net\",\"type\":\"snapshot\",\"v\":1}"
+    }
+  ],
+  "expect": {
+    "subjects": {
+      "dave@example.com": {
+        "override": "restored",
+        "access": true
+      }
+    }
+  }
+}

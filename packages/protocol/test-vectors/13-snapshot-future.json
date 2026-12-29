@@ -1,0 +1,11 @@
+{
+  "description": "published_at beyond now+5m rejected (TEST ONLY)",
+  "kind": "artifact",
+  "expect": {
+    "valid": false,
+    "code": "time-window"
+  },
+  "origin": "https://wot.example.net",
+  "now": 1735372800,
+  "raw": "{\"base_slot\":0,\"entries\":{},\"published_at\":1735376400,\"sig\":\"eyJhbGciOiJFZDI1NTE5IiwiYjY0IjpmYWxzZSwia2lkIjoid290MTBnenB2a3I1bXk0a3VlNHIyNm5hdnR3eWpxaGxyNHVsNnB5Y2g1eXBmaDl2cDljMGZ6eHF3cHZkYXoifQ..UD510Bq54XkgYjOYsWcF2BwSocChgphuNtLtf2ScpXP4GmtiIDJYiy8lBdK0mFRr5ZCrUpc1kF9ovb38L6lCBw\",\"site\":\"https://wot.example.net\",\"type\":\"snapshot\",\"v\":1}"
+}

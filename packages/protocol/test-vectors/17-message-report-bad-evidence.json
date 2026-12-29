@@ -1,0 +1,11 @@
+{
+  "description": "non-hex evidence reference rejected (TEST ONLY)",
+  "kind": "artifact",
+  "expect": {
+    "valid": false,
+    "code": "schema"
+  },
+  "origin": "https://wot.example.net",
+  "now": 1735372800,
+  "raw": "{\"evidence\":[\"nothex\"],\"kind\":\"report\",\"published_at\":1735372800,\"reason\":\"r\",\"sig\":\"eyJhbGciOiJFZDI1NTE5IiwiYjY0IjpmYWxzZSwia2lkIjoid290MXgyajJtOWFwcnZ0bjJlN25oOHN3bTVkZjlkN21nbmRmaDdkeXhtazQyMzJ4aGpwZmN0dHF2bWVzNG0ifQ..V0ITxZ6tgAhibDwlyPIMLU-YjC3sh4mDE9ZbCFPEqo_lIGiOCgMYIEyvsufUNeX6bFnPW770dhy_iUtEMJn-Cg\",\"site\":\"https://wot.example.net\",\"sub\":\"dave@example.com\",\"type\":\"message\",\"v\":1}"
+}

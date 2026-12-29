@@ -1,0 +1,10 @@
+{
+  "description": "key revocation verifies (TEST ONLY)",
+  "kind": "artifact",
+  "expect": {
+    "valid": true
+  },
+  "origin": "https://wot.example.net",
+  "now": 1735372800,
+  "raw": "{\"kind\":\"revocation\",\"published_at\":1735372800,\"reason\":\"compromised\",\"sig\":\"eyJhbGciOiJFZDI1NTE5IiwiYjY0IjpmYWxzZSwia2lkIjoid290MWR2Nmx3YThoNnd1NjdmbHVsNXIyOGx5ZXZ5OW12cnM1ZmZlc20ydXd1dWNndGc3dW4zeXN1NmswamYifQ..h4Olsyqaehnn01KFQ6Mcp377suHK_Jd5fl91wsoCyA1a5-VtYuJU6wkjvEERBdKgo-mh57n5txJj4WuFlhPwBg\",\"site\":\"https://wot.example.net\",\"target\":\"wot1wm4zas6y07g68h3kukx8t83zed23lq9dwm5wsanznn6xdc0hvxcqcgzkth\",\"type\":\"message\",\"v\":1}"
+}

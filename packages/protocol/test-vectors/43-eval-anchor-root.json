@@ -1,0 +1,38 @@
+{
+  "description": "anchor keys root the graph as Trusted (no vote), D020 (TEST ONLY)",
+  "kind": "eval",
+  "now": 1735372800,
+  "origin": "https://wot.example.net",
+  "config": {
+    "owner": "wot10gzpvkr5my4kue4r26navtwyjqhlr4ul6pych5ypfh9vp9c0fzxqwpvdaz",
+    "moderators": [
+      "wot1y3yz748mgj6t6sqhzjwz8yvcs6gfsztrlwce6708fj9kf0napc3qtwmedr",
+      "wot13afr7xw59clwrmcuuwsgmzc2pegvn29psc9yl8syjctr7unm33lsrdquel"
+    ],
+    "anchors": [
+      "wot1dv6lwa8h6wu67flul5r28lyevy9mvrs5ffesm2uwuucgtg7un3ysu6k0jf"
+    ]
+  },
+  "snapshots": [
+    {
+      "handle": "owner@example.net",
+      "raw": "{\"base_slot\":0,\"entries\":{},\"published_at\":1735372800,\"sig\":\"eyJhbGciOiJFZDI1NTE5IiwiYjY0IjpmYWxzZSwia2lkIjoid290MTBnenB2a3I1bXk0a3VlNHIyNm5hdnR3eWpxaGxyNHVsNnB5Y2g1eXBmaDl2cDljMGZ6eHF3cHZkYXoifQ..i6sLnhFg1FS7jUr5FYRn4N3gfD17zS7bo5_46FHpWBEpq2KEeQ20v86iMslv2pnZwVT-wtY6h1DzAcI1kfDeDw\",\"site\":\"https://wot.example.net\",\"type\":\"snapshot\",\"v\":1}"
+    },
+    {
+      "handle": "carol@example.com",
+      "raw": "{\"base_slot\":0,\"entries\":{\"bob@example.com\":{\"level\":\"trusted\"}},\"published_at\":1735372800,\"sig\":\"eyJhbGciOiJFZDI1NTE5IiwiYjY0IjpmYWxzZSwia2lkIjoid290MWR2Nmx3YThoNnd1NjdmbHVsNXIyOGx5ZXZ5OW12cnM1ZmZlc20ydXd1dWNndGc3dW4zeXN1NmswamYifQ..T-FpFVu4tB4vDvSfCmBxDAuuNCpjZOvO4YtQ5_d_fPDqvE1QtItDyjjD3OQu69eJlP3T4ati0rqQxydVyGXDDg\",\"site\":\"https://wot.example.net\",\"type\":\"snapshot\",\"v\":1}"
+    }
+  ],
+  "expect": {
+    "subjects": {
+      "carol@example.com": {
+        "class": "trusted",
+        "access": true
+      },
+      "bob@example.com": {
+        "class": "trusted",
+        "access": true
+      }
+    }
+  }
+}

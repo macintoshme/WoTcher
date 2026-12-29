@@ -1,0 +1,39 @@
+{
+  "name": "@wotcher/protocol",
+  "version": "0.1.0",
+  "description": "WoT wire protocol: RFC 8785 canonical JSON, sealed snapshots/messages (detached Ed25519 JWS), CAS slots, deterministic trust evaluation. Normative spec: docs/05 + docs/04 in this repo.",
+  "license": "Apache-2.0",
+  "author": "M",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.js",
+  "exports": {
+    ".": "./dist/index.js"
+  },
+  "bin": {
+    "wotproto": "./dist/cli.js"
+  },
+  "files": [
+    "dist",
+    "test-vectors"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "test": "vitest run",
+    "vectors:gen": "tsx scripts/gen-vectors.ts",
+    "conformance": "tsx src/cli.ts verify-vectors test-vectors"
+  },
+  "dependencies": {
+    "@noble/curves": "^1.6.0",
+    "@noble/ed25519": "^2.1.0",
+    "@scure/base": "^1.2.1",
+    "canonicalize": "^2.0.0",
+    "zod": "^3.23.8"
+  },
+  "devDependencies": {
+    "fast-check": "^3.22.0",
+    "tsx": "^4.19.2",
+    "typescript": "^5.6.3",
+    "vitest": "^2.1.8"
+  }
+}

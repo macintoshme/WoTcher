@@ -1,0 +1,11 @@
+{
+  "description": "padded (non-JWS) base64url rejected (TEST ONLY)",
+  "kind": "artifact",
+  "expect": {
+    "valid": false,
+    "code": "jws"
+  },
+  "origin": "https://wot.example.net",
+  "now": 1735372800,
+  "raw": "{\"base_slot\":0,\"entries\":{\"bob@example.com\":{\"level\":\"trusted\",\"since\":1735371800},\"carol@example.com\":{\"level\":\"poor-judgement\"},\"wot1x8nn4wdlzl9h2kulqy655ena4j4y4jsepwksg7yz4frarq7unn6qqze92y\":{\"level\":\"trusted\"}},\"published_at\":1735372800,\"sig\":\"eyJhbGciOiJFZDI1NTE5IiwiYjY0IjpmYWxzZSwia2lkIjoid290MTBnenB2a3I1bXk0a3VlNHIyNm5hdnR3eWpxaGxyNHVsNnB5Y2g1eXBmaDl2cDljMGZ6eHF3cHZkYXoifQ..q_WNBmpcEsumyUnZlebnNB_9L-HMjB7rhUUOiDhX92wAUv9mE8DgPFrtBOqvs70_Y_V61JU_tkzfbXvld58RAA==\",\"site\":\"https://wot.example.net\",\"type\":\"snapshot\",\"v\":1}"
+}

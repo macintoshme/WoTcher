@@ -1,0 +1,11 @@
+{
+  "description": "artifact sealed for another origin is rejected against this site (TEST ONLY)",
+  "kind": "artifact",
+  "expect": {
+    "valid": false,
+    "code": "origin-mismatch"
+  },
+  "origin": "https://wot.example.net",
+  "now": 1735372800,
+  "raw": "{\"base_slot\":0,\"entries\":{},\"published_at\":1735372800,\"sig\":\"eyJhbGciOiJFZDI1NTE5IiwiYjY0IjpmYWxzZSwia2lkIjoid290MTBnenB2a3I1bXk0a3VlNHIyNm5hdnR3eWpxaGxyNHVsNnB5Y2g1eXBmaDl2cDljMGZ6eHF3cHZkYXoifQ..4OtB1mbWzi5qcPgC7xXWzJj9-b4Da0IE6Y5AjASJdRFoC5d4UPzhzpryEKyQRmBy8XWxJN06EzZfBOopArb3Bw\",\"site\":\"https://elsewhere.example.org\",\"type\":\"snapshot\",\"v\":1}"
+}

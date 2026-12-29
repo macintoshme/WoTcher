@@ -1,0 +1,11 @@
+{
+  "description": "unknown message kind rejected (TEST ONLY)",
+  "kind": "artifact",
+  "expect": {
+    "valid": false,
+    "code": "schema"
+  },
+  "origin": "https://wot.example.net",
+  "now": 1735372800,
+  "raw": "{\"kind\":\"nom\",\"published_at\":1735372800,\"reason\":\"r\",\"sig\":\"eyJhbGciOiJFZDI1NTE5IiwiYjY0IjpmYWxzZSwia2lkIjoid290MXgyajJtOWFwcnZ0bjJlN25oOHN3bTVkZjlkN21nbmRmaDdkeXhtazQyMzJ4aGpwZmN0dHF2bWVzNG0ifQ..0aFp_mkBTr-xKvhbaKAHckidvgMxjB3f0mETk5vM4NeML8-PjDZ814Mzx7yPumHGlKmH4lQV1qNS7ULzBbLFAw\",\"site\":\"https://wot.example.net\",\"sub\":\"dave@example.com\",\"type\":\"message\",\"v\":1}"
+}

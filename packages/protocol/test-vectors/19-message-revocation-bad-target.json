@@ -1,0 +1,11 @@
+{
+  "description": "revocation target must be a key id, not a handle (TEST ONLY)",
+  "kind": "artifact",
+  "expect": {
+    "valid": false,
+    "code": "schema"
+  },
+  "origin": "https://wot.example.net",
+  "now": 1735372800,
+  "raw": "{\"kind\":\"revocation\",\"published_at\":1735372800,\"reason\":\"compromised\",\"sig\":\"eyJhbGciOiJFZDI1NTE5IiwiYjY0IjpmYWxzZSwia2lkIjoid290MWR2Nmx3YThoNnd1NjdmbHVsNXIyOGx5ZXZ5OW12cnM1ZmZlc20ydXd1dWNndGc3dW4zeXN1NmswamYifQ..OZWBbqpO8EiMt-PNLWdrgz7ajgt8TIAvj241ssOefrDz17ZHMfsjUkxOwPJ51OBdtfITVtqvsU0aMHp5osjrBw\",\"site\":\"https://wot.example.net\",\"target\":\"dave@example.com\",\"type\":\"message\",\"v\":1}"
+}

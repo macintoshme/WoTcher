@@ -1,0 +1,37 @@
+{
+  "description": "one mod Untrusted entry excludes instantly, fail-closed (04/T4) (TEST ONLY)",
+  "kind": "eval",
+  "now": 1735372800,
+  "origin": "https://wot.example.net",
+  "config": {
+    "owner": "wot10gzpvkr5my4kue4r26navtwyjqhlr4ul6pych5ypfh9vp9c0fzxqwpvdaz",
+    "moderators": [
+      "wot1y3yz748mgj6t6sqhzjwz8yvcs6gfsztrlwce6708fj9kf0napc3qtwmedr",
+      "wot13afr7xw59clwrmcuuwsgmzc2pegvn29psc9yl8syjctr7unm33lsrdquel"
+    ]
+  },
+  "snapshots": [
+    {
+      "handle": "owner@example.net",
+      "raw": "{\"base_slot\":0,\"entries\":{\"alice@example.com\":{\"level\":\"trusted\"}},\"published_at\":1735372800,\"sig\":\"eyJhbGciOiJFZDI1NTE5IiwiYjY0IjpmYWxzZSwia2lkIjoid290MTBnenB2a3I1bXk0a3VlNHIyNm5hdnR3eWpxaGxyNHVsNnB5Y2g1eXBmaDl2cDljMGZ6eHF3cHZkYXoifQ..zeLN91pQn-K9w8IKL4mnN5Zth17DJxRWWLYLFrCLWmemAWSXH8vnw0RdSO1n0dSMpU5R5s3JKVUaiZ9DBlkXCA\",\"site\":\"https://wot.example.net\",\"type\":\"snapshot\",\"v\":1}"
+    },
+    {
+      "handle": "alice@example.com",
+      "raw": "{\"base_slot\":0,\"entries\":{\"dave@example.com\":{\"level\":\"trusted\"}},\"published_at\":1735372800,\"sig\":\"eyJhbGciOiJFZDI1NTE5IiwiYjY0IjpmYWxzZSwia2lkIjoid290MXgyajJtOWFwcnZ0bjJlN25oOHN3bTVkZjlkN21nbmRmaDdkeXhtazQyMzJ4aGpwZmN0dHF2bWVzNG0ifQ..Loo2Ta9lf1q_fF-64jB9yJkJcqGFroHw9DIqxnONz4_TP4QT3D6LbLug8RMgFiBrOPCc4k_qX2SHnSXbzyFHDQ\",\"site\":\"https://wot.example.net\",\"type\":\"snapshot\",\"v\":1}"
+    },
+    {
+      "handle": "mod1@example.net",
+      "raw": "{\"base_slot\":0,\"entries\":{\"dave@example.com\":{\"level\":\"untrusted\"}},\"published_at\":1735372800,\"sig\":\"eyJhbGciOiJFZDI1NTE5IiwiYjY0IjpmYWxzZSwia2lkIjoid290MXkzeXo3NDhtZ2o2dDZzcWh6and6OHl2Y3M2Z2ZzenRybHdjZTY3MDhmajlrZjBuYXBjM3F0d21lZHIifQ..Srsl8c-PT6jVwqNZ5th7kKvHi-Uc5rjwkbvMgWbheDuJyFDE2st6PqxJqyn8cqtv68LkkJtGh7ilbEBYhme2Bw\",\"site\":\"https://wot.example.net\",\"type\":\"snapshot\",\"v\":1}"
+    }
+  ],
+  "expect": {
+    "subjects": {
+      "dave@example.com": {
+        "class": "trusted",
+        "override": "denied",
+        "access": false,
+        "vouchCapable": false
+      }
+    }
+  }
+}

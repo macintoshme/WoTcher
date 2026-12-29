@@ -1,0 +1,11 @@
+{
+  "description": "non-normalized handle key rejected — case variants are impersonation (D014) (TEST ONLY)",
+  "kind": "artifact",
+  "expect": {
+    "valid": false,
+    "code": "schema"
+  },
+  "origin": "https://wot.example.net",
+  "now": 1735372800,
+  "raw": "{\"base_slot\":0,\"entries\":{\"Bob@Example.com\":{\"level\":\"trusted\"}},\"published_at\":1735372800,\"sig\":\"eyJhbGciOiJFZDI1NTE5IiwiYjY0IjpmYWxzZSwia2lkIjoid290MTBnenB2a3I1bXk0a3VlNHIyNm5hdnR3eWpxaGxyNHVsNnB5Y2g1eXBmaDl2cDljMGZ6eHF3cHZkYXoifQ..XghQA1dTELrML56V_eZH7-d9lL4hecIjiogO7BYL1YbNele4BkZgoaIbpEpVf5RB5WJIvWFCNz3n8UQPSK6DBg\",\"site\":\"https://wot.example.net\",\"type\":\"snapshot\",\"v\":1}"
+}

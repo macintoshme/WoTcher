@@ -184,3 +184,15 @@ Umbrella candidates: Web of Trust (descriptive), Kinship, Kindred, Vouchweb.
   queries, never a bulk `/graph` export; widened blast radius of a
   stolen mod session recorded as 08 T15. Still no edge enumeration for
   anyone outside governance. (06, 07, 08)
+- D020 (2026-12-28): **Three underspecifications settled while building
+  `packages/protocol` (Phase 0).** (a) `policy.anchors` (07) root the
+  given keys as **Trusted**: they can vouch and are rooted, but hold no
+  governance vote — only Owner/Moderators do. (b) Governance ties are
+  **fail-closed**, matching 04's worked example: one `untrusted` mod
+  entry stands until strictly more `allow` than `deny` votes align;
+  "tie = no change" means the denial persists, not "fall back to the
+  graph class." (c) **One handle per signer key per site**: entries may
+  address a handle or a key id, and both spellings resolve to one entity;
+  the evaluator rejects (loudly, as a bug) one key bound to two handles
+  or two snapshots for one handle — the service enforces both at
+  ingestion. (04, 07, packages/protocol)

@@ -1,0 +1,11 @@
+{
+  "description": "alg other than Ed25519 invalid even with a valid signature (05 rule 2) (TEST ONLY)",
+  "kind": "artifact",
+  "expect": {
+    "valid": false,
+    "code": "jws"
+  },
+  "origin": "https://wot.example.net",
+  "now": 1735372800,
+  "raw": "{\"base_slot\":0,\"entries\":{},\"published_at\":1735372800,\"sig\":\"eyJhbGciOiJIUzI1NiIsImI2NCI6ZmFsc2UsImtpZCI6IndvdDEwZ3pwdmtyNW15NGt1ZTRyMjZuYXZ0d3lqcWhscjR1bDZweWNoNXlwZmg5dnA5YzBmenhxd3B2ZGF6In0..LptBjye0mCdrdXdQ9x4iS6JQgt0HnqPSvv3PGVXScYHXYxE93LT-KUcm_7LC1moXboeonVICsZ9tGOJ2UxFbCA\",\"site\":\"https://wot.example.net\",\"type\":\"snapshot\",\"v\":1}"
+}

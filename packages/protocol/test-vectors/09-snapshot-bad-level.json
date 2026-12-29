@@ -1,0 +1,11 @@
+{
+  "description": "unknown trust level rejected (TEST ONLY)",
+  "kind": "artifact",
+  "expect": {
+    "valid": false,
+    "code": "schema"
+  },
+  "origin": "https://wot.example.net",
+  "now": 1735372800,
+  "raw": "{\"base_slot\":0,\"entries\":{\"bob@example.com\":{\"level\":\"friendly\"}},\"published_at\":1735372800,\"sig\":\"eyJhbGciOiJFZDI1NTE5IiwiYjY0IjpmYWxzZSwia2lkIjoid290MTBnenB2a3I1bXk0a3VlNHIyNm5hdnR3eWpxaGxyNHVsNnB5Y2g1eXBmaDl2cDljMGZ6eHF3cHZkYXoifQ..c40kZHu-mRBZ24e8wCohbjwDC1lxp_9mvPk9yvhrgg14vb842XdQYgxQVio-bdJVIymFk4wJEfWeRziu8yWODA\",\"site\":\"https://wot.example.net\",\"type\":\"snapshot\",\"v\":1}"
+}

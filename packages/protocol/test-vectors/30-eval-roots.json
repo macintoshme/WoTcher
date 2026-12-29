@@ -1,0 +1,47 @@
+{
+  "description": "Owner/Moderator config keys are roots with bound handles (TEST ONLY)",
+  "kind": "eval",
+  "now": 1735372800,
+  "origin": "https://wot.example.net",
+  "config": {
+    "owner": "wot10gzpvkr5my4kue4r26navtwyjqhlr4ul6pych5ypfh9vp9c0fzxqwpvdaz",
+    "moderators": [
+      "wot1y3yz748mgj6t6sqhzjwz8yvcs6gfsztrlwce6708fj9kf0napc3qtwmedr",
+      "wot13afr7xw59clwrmcuuwsgmzc2pegvn29psc9yl8syjctr7unm33lsrdquel"
+    ]
+  },
+  "snapshots": [
+    {
+      "handle": "owner@example.net",
+      "raw": "{\"base_slot\":0,\"entries\":{},\"published_at\":1735372800,\"sig\":\"eyJhbGciOiJFZDI1NTE5IiwiYjY0IjpmYWxzZSwia2lkIjoid290MTBnenB2a3I1bXk0a3VlNHIyNm5hdnR3eWpxaGxyNHVsNnB5Y2g1eXBmaDl2cDljMGZ6eHF3cHZkYXoifQ..i6sLnhFg1FS7jUr5FYRn4N3gfD17zS7bo5_46FHpWBEpq2KEeQ20v86iMslv2pnZwVT-wtY6h1DzAcI1kfDeDw\",\"site\":\"https://wot.example.net\",\"type\":\"snapshot\",\"v\":1}"
+    },
+    {
+      "handle": "mod1@example.net",
+      "raw": "{\"base_slot\":0,\"entries\":{},\"published_at\":1735372800,\"sig\":\"eyJhbGciOiJFZDI1NTE5IiwiYjY0IjpmYWxzZSwia2lkIjoid290MXkzeXo3NDhtZ2o2dDZzcWh6and6OHl2Y3M2Z2ZzenRybHdjZTY3MDhmajlrZjBuYXBjM3F0d21lZHIifQ..mEbfL219MTI1ycEXeuCR_nXxCOQwmWSAtOJ6FG2IlhXxNiPCXbsRaqcHj6La-FtYuBOmo9rlYwPsCkSkAp_eBg\",\"site\":\"https://wot.example.net\",\"type\":\"snapshot\",\"v\":1}"
+    },
+    {
+      "handle": "mod2@example.net",
+      "raw": "{\"base_slot\":0,\"entries\":{},\"published_at\":1735372800,\"sig\":\"eyJhbGciOiJFZDI1NTE5IiwiYjY0IjpmYWxzZSwia2lkIjoid290MTNhZnI3eHc1OWNsd3JtY3V1d3NnbXpjMnBlZ3ZuMjlwc2M5eWw4c3lqY3RyN3VubTMzbHNyZHF1ZWwifQ..PCV-t0H5we5FHPAjXFgMH3UtnzIJl7Bu2-n-75O24pX4GkVkyn1hbHX8jb_YlyV5XnCiQsYEEUrCR_E0f06ACw\",\"site\":\"https://wot.example.net\",\"type\":\"snapshot\",\"v\":1}"
+    }
+  ],
+  "expect": {
+    "subjects": {
+      "owner@example.net": {
+        "class": "owner",
+        "access": true,
+        "vouchCapable": true,
+        "override": "none"
+      },
+      "mod1@example.net": {
+        "class": "moderator",
+        "access": true,
+        "vouchCapable": true
+      },
+      "mod2@example.net": {
+        "class": "moderator",
+        "access": true,
+        "vouchCapable": true
+      }
+    }
+  }
+}

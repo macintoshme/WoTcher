@@ -1,0 +1,36 @@
+{
+  "description": "PoorJudgement is in the room but cannot spread access (04) (TEST ONLY)",
+  "kind": "eval",
+  "now": 1735372800,
+  "origin": "https://wot.example.net",
+  "config": {
+    "owner": "wot10gzpvkr5my4kue4r26navtwyjqhlr4ul6pych5ypfh9vp9c0fzxqwpvdaz",
+    "moderators": [
+      "wot1y3yz748mgj6t6sqhzjwz8yvcs6gfsztrlwce6708fj9kf0napc3qtwmedr",
+      "wot13afr7xw59clwrmcuuwsgmzc2pegvn29psc9yl8syjctr7unm33lsrdquel"
+    ]
+  },
+  "snapshots": [
+    {
+      "handle": "owner@example.net",
+      "raw": "{\"base_slot\":0,\"entries\":{\"erin@example.com\":{\"level\":\"poor-judgement\"}},\"published_at\":1735372800,\"sig\":\"eyJhbGciOiJFZDI1NTE5IiwiYjY0IjpmYWxzZSwia2lkIjoid290MTBnenB2a3I1bXk0a3VlNHIyNm5hdnR3eWpxaGxyNHVsNnB5Y2g1eXBmaDl2cDljMGZ6eHF3cHZkYXoifQ..I77fsGWr5Yy_Kd6NBavbqMa2H-GCsP3HdLu-A9CdNOP3TX51wz8b8RReLXy_i_1tfvMKfwBgcyRDwQV1Rh2iAQ\",\"site\":\"https://wot.example.net\",\"type\":\"snapshot\",\"v\":1}"
+    },
+    {
+      "handle": "erin@example.com",
+      "raw": "{\"base_slot\":0,\"entries\":{\"bob@example.com\":{\"level\":\"trusted\"}},\"published_at\":1735372800,\"sig\":\"eyJhbGciOiJFZDI1NTE5IiwiYjY0IjpmYWxzZSwia2lkIjoid290MXlrMmN6bmY3cDc3bWEyZmpuN2cwdzlyOHpnaGdtdng2M3dtZXVoYTJyZ2xxd2N3bGtyZnF0cjJ0OTQifQ..yac7YPPIklHDaq8NixYs4_Mz9JkG84ZKtW2THK_abIpZhtVE8JU9EAxtWOIgThvqjrKsMttqqtFBtKxtYIxLDQ\",\"site\":\"https://wot.example.net\",\"type\":\"snapshot\",\"v\":1}"
+    }
+  ],
+  "expect": {
+    "subjects": {
+      "erin@example.com": {
+        "class": "poor-judgement",
+        "access": true,
+        "vouchCapable": false
+      },
+      "bob@example.com": {
+        "class": null,
+        "access": false
+      }
+    }
+  }
+}

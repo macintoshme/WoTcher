@@ -1,0 +1,10 @@
+{
+  "description": "signed attributed report verifies (TEST ONLY)",
+  "kind": "artifact",
+  "expect": {
+    "valid": true
+  },
+  "origin": "https://wot.example.net",
+  "now": 1735372800,
+  "raw": "{\"evidence\":[\"5f586c393c6a007a61f667b1878e958fe185fc2051403106c9bb7e2686bc3388\"],\"kind\":\"report\",\"links\":[\"https://example.org/spam\"],\"published_at\":1735372800,\"reason\":\"posted coordinated spam links\",\"sig\":\"eyJhbGciOiJFZDI1NTE5IiwiYjY0IjpmYWxzZSwia2lkIjoid290MXgyajJtOWFwcnZ0bjJlN25oOHN3bTVkZjlkN21nbmRmaDdkeXhtazQyMzJ4aGpwZmN0dHF2bWVzNG0ifQ..vAyzWLqlYQ23UIVqKyhcKjqn8yTFbM735GrJV9dcoojkM_4Td4A_20tgIklyIiWtVImUBgS6M2rDO3VBql3vAw\",\"site\":\"https://wot.example.net\",\"sub\":\"dave@example.com\",\"type\":\"message\",\"v\":1}"
+}

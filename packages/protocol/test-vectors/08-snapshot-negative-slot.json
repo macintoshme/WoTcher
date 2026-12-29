@@ -1,0 +1,11 @@
+{
+  "description": "negative base_slot rejected (TEST ONLY)",
+  "kind": "artifact",
+  "expect": {
+    "valid": false,
+    "code": "schema"
+  },
+  "origin": "https://wot.example.net",
+  "now": 1735372800,
+  "raw": "{\"base_slot\":-1,\"entries\":{},\"published_at\":1735372800,\"sig\":\"eyJhbGciOiJFZDI1NTE5IiwiYjY0IjpmYWxzZSwia2lkIjoid290MTBnenB2a3I1bXk0a3VlNHIyNm5hdnR3eWpxaGxyNHVsNnB5Y2g1eXBmaDl2cDljMGZ6eHF3cHZkYXoifQ..ruk0yZeiwAjQ7fdoQHk-sl7ZF0Kg0wLKu2_8iK1sej-wYuOOwoN9w7q_Jql4TN3F7om_ld8IXkxb4YGOdkw7Ag\",\"site\":\"https://wot.example.net\",\"type\":\"snapshot\",\"v\":1}"
+}

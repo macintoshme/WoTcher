@@ -1,0 +1,26 @@
+{
+  "description": "slot CAS: first publish, stale retry, future claim, normal advance",
+  "kind": "cas",
+  "ops": [
+    [
+      "bob@example.com",
+      0,
+      "slot:1"
+    ],
+    [
+      "bob@example.com",
+      0,
+      "stale"
+    ],
+    [
+      "bob@example.com",
+      5,
+      "future"
+    ],
+    [
+      "bob@example.com",
+      1,
+      "slot:2"
+    ]
+  ]
+}

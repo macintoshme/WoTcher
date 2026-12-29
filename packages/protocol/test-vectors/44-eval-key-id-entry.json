@@ -1,0 +1,31 @@
+{
+  "description": "entry addressing a key id reaches the bound handle (pointer resolution) (TEST ONLY)",
+  "kind": "eval",
+  "now": 1735372800,
+  "origin": "https://wot.example.net",
+  "config": {
+    "owner": "wot10gzpvkr5my4kue4r26navtwyjqhlr4ul6pych5ypfh9vp9c0fzxqwpvdaz",
+    "moderators": [
+      "wot1y3yz748mgj6t6sqhzjwz8yvcs6gfsztrlwce6708fj9kf0napc3qtwmedr",
+      "wot13afr7xw59clwrmcuuwsgmzc2pegvn29psc9yl8syjctr7unm33lsrdquel"
+    ]
+  },
+  "snapshots": [
+    {
+      "handle": "owner@example.net",
+      "raw": "{\"base_slot\":0,\"entries\":{\"wot1x2j2m9aprvtn2e7nh8swm5df9d7mgndfh7dyxmk4232xhjpfcttqvmes4m\":{\"level\":\"trusted\"}},\"published_at\":1735372800,\"sig\":\"eyJhbGciOiJFZDI1NTE5IiwiYjY0IjpmYWxzZSwia2lkIjoid290MTBnenB2a3I1bXk0a3VlNHIyNm5hdnR3eWpxaGxyNHVsNnB5Y2g1eXBmaDl2cDljMGZ6eHF3cHZkYXoifQ..tnxZJwYD5US93zayMjsYQAcjmixrVOuhYhCyk2ZwqU9yaQHcpRj5hasHGSSOvMiEhu2glQlb-Y1d7isyRmLOAg\",\"site\":\"https://wot.example.net\",\"type\":\"snapshot\",\"v\":1}"
+    },
+    {
+      "handle": "alice@example.com",
+      "raw": "{\"base_slot\":0,\"entries\":{},\"published_at\":1735372800,\"sig\":\"eyJhbGciOiJFZDI1NTE5IiwiYjY0IjpmYWxzZSwia2lkIjoid290MXgyajJtOWFwcnZ0bjJlN25oOHN3bTVkZjlkN21nbmRmaDdkeXhtazQyMzJ4aGpwZmN0dHF2bWVzNG0ifQ..27WlZhZzHhiWgkRqPNiJi_5WP9Ac0kH9gO7-fe63RWd_nYfrttXv9V-LMvv1lvAZBTpb4L5dBz5sqOMitdRtDg\",\"site\":\"https://wot.example.net\",\"type\":\"snapshot\",\"v\":1}"
+    }
+  ],
+  "expect": {
+    "subjects": {
+      "alice@example.com": {
+        "class": "trusted",
+        "access": true
+      }
+    }
+  }
+}

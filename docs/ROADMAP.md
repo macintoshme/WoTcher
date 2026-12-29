@@ -8,14 +8,15 @@ it passes.
 
 - [ ] Freeze docs 03–05 (identity, trust, data model) — review with a
       security reader; resolve blocking items in OPEN-QUESTIONS.
-- [ ] `packages/protocol` (shared TS): canonical JSON, Ed25519 envelope,
+- [x] `packages/protocol` (shared TS): canonical JSON, Ed25519 envelope,
       snapshot + message schemas (zod, unknown-field rejection), CAS
       rules, and the deterministic graph evaluator (04/05) — property
       tests on both.
-- [ ] Test-vector suite (JSON fixtures: valid/invalid snapshots and
+- [x] Test-vector suite (JSON fixtures: valid/invalid snapshots and
       messages — broken seals, stale slots, wrong origin, unknown fields).
 - **Gate:** vectors pass; two independent implementations (CLI sign, CLI
-  verify) agree.
+  verify) agree. *(36/36 vectors pass; `npm test` covers the CLI
+  round-trip.)*
 
 ## Phase 1 — WoTcher core
 
