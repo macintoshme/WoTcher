@@ -19,8 +19,9 @@ None. The last three blockers were decided 2026-12-28 (D014–D016); docs
    mirrors, Owner-only?, do witnesses gossip?
 4. **Backup format versioning & KDF migration path** (Argon2id params will
    age; include format version + re-encrypt-on-open).
-5. **Firefox/Safari/mobile:** Firefox MV3 is the easy win; keyless paths
-   differ in what they can prove (T9/T13 partly assume plugin presence).
+5. **Firefox/Safari/mobile:** ~~Firefox MV3 is the easy win~~ — Firefox
+   shipped (D023). Safari/mobile remain open: keyless paths differ in what
+   they can prove (T9/T13 partly assume plugin presence).
 6. **Shared NAT/CGNAT communities:** IP rate limits punish them; document
     guidance for Owner config.
 7. **Free-mail policy knob:** Owner option to refuse gmail-class handles at
@@ -249,3 +250,26 @@ Umbrella candidates: Web of Trust (descriptive), Kinship, Kindred, Vouchweb.
   never identities) — the client's never-silent constitution and the
   wizard sole-sponsor warning (06) read these; D019's graph carve-out is
   untouched. (04, 05, 07, 08, packages/server)
+- D023 (2026-12-29): **Firefox support** (settles non-blocking #5's
+  Firefox half). (a) Floor: **ESR 140** — Ed25519 WebCrypto needs 129,
+  `data_collection_permissions` needs 140; the gecko build is generated
+  by `WoTched/build.mjs --firefox` into its own `dist-firefox/` so the
+  Chrome artifact stays byte-identical. (b) **No webextension-polyfill**:
+  Firefox MV3 serves `chrome.*` natively, so the only real work is the
+  dual background key (`service_worker` + `scripts`) — Firefox runs the
+  event page, and MV3 statelessness discipline makes the same bg fit
+  both. (c) The Firefox gate is a **real browser, not emulation**:
+  `web-ext lint` (0 errors, CI-enforced) plus a smoke lane that installs
+  the built zip into a real ESR and drives the actual popup — identity
+  ceremony, address-book write, and a full-restart persistence assert
+  (key id + book must survive). Playwright cannot load add-ons in
+  Firefox, and release Firefox refuses driver navigation into
+  `moz-extension://` and denies chrome-scope scripting without system
+  access (measured, release builds honour the gate), so a test-only
+  companion add-on surfaces `popup.html` as a tab and the harness drives
+  it from content scope; sandboxes that cannot execute webextension code
+  skip the walk with a stated reason, CI hard-fails. The protocol story
+  (join/grants/publish) stays Chromium-only: **Chromium proves the wire
+  and the UI, Firefox proves the platform fit.** (d) Safari/mobile stay
+  post-MVP (06; keyless paths unaffected — they are server-side). (06,
+  WoTched)

@@ -70,10 +70,14 @@ it passes.
         with a self-signed cert, loads the unpacked MV3 build, and drives
         the full story through the popup UI, asserting the verdict and
         slot continuations server-side.
-  - [ ] Firefox: manifest is Firefox-compatible (background.scripts
-        fallback + gecko id; `web-ext lint` green in CI as advisory).
-        Remaining: one manual walkthrough on a real Firefox install —
-        our automation lane is Chromium-only.
+  - [x] Firefox: shipped (D023) — gecko build target with ESR 140 floor,
+        `web-ext lint` green in CI (enforced, not advisory), and a real-
+        Firefox smoke lane in CI: the built add-on is installed into a
+        real ESR, the identity ceremony + address book are driven through
+        the actual popup UI, and identity + book are re-verified after a
+        full browser restart. The full join/vouch/publish story stays
+        Chromium-only: Chromium proves the wire, Firefox proves the
+        platform fit.
 
 ## Phase 4 — Governance & trust health
 

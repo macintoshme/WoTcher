@@ -87,6 +87,18 @@ cosmetic: auth recovers a user's *access* (server-side evidence, D009),
 but only a backup recovers their *voucher role* — book and key. Losing
 browser and backup together means starting over as a vouching party (04).
 
+## Platforms
+
+Chrome/Chromium (MV3 service worker) and Firefox ESR 140+ (MV3 event page;
+same `chrome.*` surface, no polyfill — D023). One platform caveat worth
+naming: Firefox's *optional* add-on sync replicates `chrome.storage.local`
+between a user's installs. Everything that store holds is inventory, prefs,
+and pseudonymous metadata (table above); the vault is IndexedDB with
+non-extractable keys, backups are the only portable form, and session
+tokens clear on restart — so a user who turns add-on sync on leaks nothing
+through WoTched. We neither rely on nor promise sync. Safari and mobile
+remain post-MVP (D023).
+
 ## UI surfaces (v1)
 
 - Popup: current site's WoT status, my level, quick "request vouch."
