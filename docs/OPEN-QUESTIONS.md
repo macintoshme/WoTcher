@@ -273,3 +273,21 @@ Umbrella candidates: Web of Trust (descriptive), Kinship, Kindred, Vouchweb.
   and the UI, Firefox proves the platform fit.** (d) Safari/mobile stay
   post-MVP (06; keyless paths unaffected — they are server-side). (06,
   WoTched)
+- D023 amendment (2026-12-29, measured landing the smoke lane): two build
+  details in D023(b)/(c) were wrong. (1) The dual background key is
+  **harmful**, not sufficient: `service_worker` wins when both keys are
+  present, and ESR (MV3 service workers disabled) then installs the add-on,
+  reports it active, and **never boots it**. The Firefox manifest ships
+  `background.scripts` only. (2) The test-only companion add-on is dropped:
+  `management.getAll()` never reveals an extension's base URI to callers
+  without host permission for `moz-extension://` — a permission nobody can
+  declare — so the companion could never open WoTched's popup. The blessed
+  path is Marionette's **chrome context**, unlocked on release builds by
+  `--remote-allow-system-access` (measured on ESR 153 and 156): the harness
+  reads the extension's `moz-extension` UUID, opens `popup.html` via
+  `gBrowser.addTrustedTab`, drops back to content scope, and drives the
+  popup with its full privileges. (c)'s skip clause reads accordingly: the
+  walk skips outside CI only when add-on UI cannot be surfaced, with a
+  stated reason; CI still hard-fails. The lane tracks **current ESR** (153
+  at landing; the 140 floor stands as the compat claim, and the walk also
+  passes on release 156 via temporary install + keepStorage).
